@@ -58,25 +58,46 @@ export function validatePreferencesPatch(value: unknown): Partial<AccountPrefere
   return result
 }
 
+export function validatePreferencesUpdate(value: unknown): { version: number, patch: Partial<AccountPreferences> } {
+  const input = object(value, ["version", "patch"])
+  if (!Number.isSafeInteger(input.version) || (input.version as number) < 0) throw new Error("无效的偏好版本")
+  return { version: input.version as number, patch: validatePreferencesPatch(input.patch) }
+}
+
+/** 冲突后以最新快照为基础，只重放用户明确修改的偏好字段。 */
+export function mergePreferences(snapshot: PreferencesSnapshot, patch: Partial<AccountPreferences>): AccountPreferences {
+  const input = validatePreferencesPatch(patch)
+  return { ...snapshot.preferences, focus: [...snapshot.preferences.focus], ...input }
+}
+
+function readingURL(value: unknown): string {
+  if (typeof value !== "string" || value.length > 2048) throw new Error("无效或过长的网址")
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new Error("无效的网址")
+  }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("仅支持 HTTP(S) 原文网址")
+  return value
+}
+
+export function validateHistoryDeletion(value: unknown): { url?: string } {
+  const input = object(value, ["url"])
+  return "url" in input ? { url: readingURL(input.url) } : {}
+}
+
 export function validateReadingInput(value: unknown): ReadingInput {
   const input = object(value, ["requestId", "historyVersion", "sourceId", "title", "url"])
   if (typeof input.requestId !== "string" || !/^[\w-]{8,128}$/.test(input.requestId)) throw new Error("无效的请求标识")
   if (!Number.isSafeInteger(input.historyVersion) || (input.historyVersion as number) < 0) throw new Error("无效的历史版本")
   if (!source(input.sourceId)) throw new Error("无效的资讯来源")
   if (typeof input.title !== "string" || !input.title.trim() || input.title.length > 500) throw new Error("无效或过长的标题")
-  if (typeof input.url !== "string" || input.url.length > 2048) throw new Error("无效或过长的网址")
-  let url: URL
-  try {
-    url = new URL(input.url)
-  } catch {
-    throw new Error("无效的网址")
-  }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("仅支持 HTTP(S) 原文网址")
   return {
     requestId: input.requestId,
     historyVersion: input.historyVersion as number,
     sourceId: input.sourceId,
     title: input.title,
-    url: input.url,
+    url: readingURL(input.url),
   }
 }
