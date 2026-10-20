@@ -3,6 +3,7 @@ import "virtual:uno.css"
 import { Navigate, Outlet, createRootRouteWithContext } from "@tanstack/react-router"
 import type { QueryClient } from "@tanstack/react-query"
 import { Toast } from "~/components/common/toast"
+import { AccountProvider } from "~/hooks/useAccount"
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -16,6 +17,10 @@ function NotFoundComponent() {
 }
 
 function RootComponent() {
+  return <AccountProvider><RootContent /></AccountProvider>
+}
+
+function RootContent() {
   useOnReload()
   useSync()
   usePWA()

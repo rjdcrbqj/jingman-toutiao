@@ -1,47 +1,15 @@
-const userAtom = atomWithStorage<{
-  name?: string
-  avatar?: string
-}>("user", {})
+import { useCallback } from "react"
+import { useAccount } from "./useAccount"
 
-const jwtAtom = atomWithStorage("jwt", "")
-
-const enableLoginAtom = atomWithStorage<{
-  enable: boolean
-  url?: string
-}>("login", {
-  enable: true,
-})
-
-enableLoginAtom.onMount = (set) => {
-  myFetch("/enable-login").then((r) => {
-    set(r)
-  }).catch((e) => {
-    if (e.statusCode === 506) {
-      set({ enable: false })
-      localStorage.removeItem("jwt")
-    }
-  })
-}
-
+/** Compatibility adapter for the existing menu; all identity comes from Cookie sessions. */
 export function useLogin() {
-  const userInfo = useAtomValue(userAtom)
-  const jwt = useAtomValue(jwtAtom)
-  const enableLogin = useAtomValue(enableLoginAtom)
-
-  const login = useCallback(() => {
-    window.location.href = enableLogin.url || "/api/login"
-  }, [enableLogin])
-
-  const logout = useCallback(() => {
-    window.localStorage.clear()
-    window.location.reload()
-  }, [])
-
+  const account = useAccount()
+  const login = useCallback(() => account.openDialog("login"), [account.openDialog])
   return {
-    loggedIn: !!jwt,
-    userInfo,
-    enableLogin: !!enableLogin.enable,
-    logout,
+    loggedIn: !!account.user,
+    userInfo: { name: account.user?.identities[0]?.label, avatar: undefined as string | undefined },
+    enableLogin: !!account.user || account.canLogin,
+    logout: account.logout,
     login,
   }
 }

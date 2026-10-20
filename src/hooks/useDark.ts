@@ -1,26 +1,18 @@
-import { useMemo } from "react"
-import { useMedia, useUpdateEffect } from "react-use"
+import { useEffect, useMemo } from "react"
+import { useMedia } from "react-use"
+import { useAccount } from "./useAccount"
 
-export declare type ColorScheme = "dark" | "light" | "auto"
-
-const colorSchemeAtom = atomWithStorage("color-scheme", "dark")
-
+export type ColorScheme = "dark" | "light" | "auto"
 export function useDark() {
-  const [colorScheme, setColorScheme] = useAtom(colorSchemeAtom)
-  const prefersDarkMode = useMedia("(prefers-color-scheme: dark)")
-  const isDark = useMemo(() => colorScheme === "auto" ? prefersDarkMode : colorScheme === "dark", [colorScheme, prefersDarkMode])
-
-  useUpdateEffect(() => {
+  const { preferences, updatePreferences } = useAccount()
+  const prefersDarkMode = useMedia("(prefers-color-scheme: dark)", false)
+  const isDark = useMemo(() => preferences.theme === "auto" ? prefersDarkMode : preferences.theme === "dark", [preferences.theme, prefersDarkMode])
+  useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark)
   }, [isDark])
-
-  const setDark = (value: ColorScheme) => {
-    setColorScheme(value)
+  const setDark = (theme: ColorScheme) => {
+    void updatePreferences({ theme })
   }
-
-  const toggleDark = () => {
-    setColorScheme(isDark ? "light" : "dark")
-  }
-
+  const toggleDark = () => setDark(isDark ? "light" : "dark")
   return { isDark, setDark, toggleDark }
 }

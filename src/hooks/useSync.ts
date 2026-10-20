@@ -1,89 +1,36 @@
-import type { PrimitiveMetadata } from "@shared/types"
-import { useDebounce, useMount } from "react-use"
-import { useLogin } from "./useLogin"
-import { useToast } from "./useToast"
-import { safeParseString } from "~/utils"
+import { ColumnRestoration } from "@shared/account-client-state"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useAtom } from "jotai"
+import { useNavigate, useRouterState } from "@tanstack/react-router"
+import { useAccount } from "./useAccount"
+import { primitiveMetadataAtom } from "~/atoms/primitiveMetadataAtom"
 
-async function uploadMetadata(metadata: PrimitiveMetadata) {
-  const jwt = safeParseString(localStorage.getItem("jwt"))
-  if (!jwt) return
-  await myFetch("/me/sync", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${jwt}`,
-    },
-    body: {
-      data: metadata.data,
-      updatedTime: metadata.updatedTime,
-    },
-  })
-}
-
-async function downloadMetadata(): Promise<PrimitiveMetadata | undefined> {
-  const jwt = safeParseString(localStorage.getItem("jwt"))
-  if (!jwt) return
-  const { data, updatedTime } = await myFetch("/me/sync", {
-    headers: {
-      Authorization: `Bearer ${jwt}`,
-    },
-  }) as PrimitiveMetadata
-  // 不用同步 action 字段
-  if (data) {
-    return {
-      action: "sync",
-      data,
-      updatedTime,
-    }
-  }
-}
-
+/** Bridges existing focus controls and route navigation to the single account owner. */
 export function useSync() {
-  const [primitiveMetadata, setPrimitiveMetadata] = useAtom(primitiveMetadataAtom)
-  const { logout, login } = useLogin()
-  const toaster = useToast()
+  const account = useAccount()
+  const [metadata, setMetadata] = useAtom(primitiveMetadataAtom)
+  const handled = useRef(metadata)
+  const navigate = useNavigate()
+  const pathname = useRouterState({ select: state => state.location.pathname })
+  const [restoration] = useState(() => new ColumnRestoration(pathname))
 
-  useDebounce(async () => {
-    const fn = async () => {
-      try {
-        await uploadMetadata(primitiveMetadata)
-      } catch (e: any) {
-        if (e.statusCode !== 506) {
-          toaster("身份校验失败，无法同步，请重新登录", {
-            type: "error",
-            action: {
-              label: "登录",
-              onClick: login,
-            },
-          })
-          logout()
-        }
-      }
+  // Run before cloud display hydration, so a user's same-render toggle is not lost.
+  useLayoutEffect(() => {
+    if (handled.current !== metadata) {
+      handled.current = metadata
+      if (metadata.action === "manual") void account.updatePreferences({ focus: metadata.data.focus })
     }
+  }, [metadata, account.updatePreferences])
+  useEffect(() => {
+    const focus = account.preferences.focus
+    if (metadata.data.focus.join("\0") !== focus.join("\0")) {
+      setMetadata({ ...metadata, action: "sync", updatedTime: Date.now(), data: { ...metadata.data, focus } })
+    }
+  }, [account.preferences.focus, metadata, setMetadata])
 
-    if (primitiveMetadata.action === "manual") {
-      fn()
-    }
-  }, 10000, [primitiveMetadata])
-  useMount(() => {
-    const fn = async () => {
-      try {
-        const metadata = await downloadMetadata()
-        if (metadata) {
-          setPrimitiveMetadata(preprocessMetadata(metadata))
-        }
-      } catch (e: any) {
-        if (e.statusCode !== 506) {
-          toaster("身份校验失败，无法同步，请重新登录", {
-            type: "error",
-            action: {
-              label: "登录",
-              onClick: login,
-            },
-          })
-          logout()
-        }
-      }
-    }
-    fn()
-  })
+  useEffect(() => {
+    const decision = restoration.update(pathname, account.status === "authenticated" || account.status === "guest", account.preferences.column)
+    if (decision.restore) void navigate({ to: "/c/$column", params: { column: decision.restore }, replace: true })
+    if (decision.save) void account.updatePreferences({ column: decision.save })
+  }, [pathname, account.status, account.preferences.column, account.updatePreferences, navigate, restoration])
 }
