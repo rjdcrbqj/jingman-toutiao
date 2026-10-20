@@ -97,6 +97,7 @@ export class AccountClientController {
   private historyEpoch = 0
   private historySequence = 0
   private appliedHistorySequence = 0
+  private historyConfirmationRevision = 0
   private historyDeletion = Promise.resolve(false)
   private logoutPending = false
 
@@ -123,6 +124,7 @@ export class AccountClientController {
     this.abort = new AbortController()
     this.flushing = undefined
     this.historyDeletion = Promise.resolve(false)
+    this.historyConfirmationRevision = 0
     this.historyEpoch++
     this.publish({ generation: this.state.generation + 1 })
     return this.state.generation
@@ -374,9 +376,10 @@ export class AccountClientController {
     }
   }
 
-  private acceptHistory(history: HistorySnapshot, generation: number, epoch: number, sequence: number, authoritative = false) {
+  private acceptHistory(history: HistorySnapshot, generation: number, epoch: number, sequence: number, authoritativeBoundary?: number) {
     if (!this.current(generation) || epoch !== this.historyEpoch || history.historyVersion < this.state.history.historyVersion) return
-    if (history.historyVersion === this.state.history.historyVersion && (!authoritative || sequence < this.appliedHistorySequence)) {
+    const confirmedDuringRead = authoritativeBoundary !== undefined && this.historyConfirmationRevision > authoritativeBoundary
+    if (history.historyVersion === this.state.history.historyVersion && (authoritativeBoundary === undefined || confirmedDuringRead)) {
       // At the same deletion version, out-of-order reads can only add newer clicks.
       // Merge by URL and server time so neither a slow GET nor a POST can lose a click.
       const entries = new Map(this.state.history.entries.map(entry => [entry.url, entry]))
@@ -385,6 +388,9 @@ export class AccountClientController {
       }
       history = { ...history, entries: [...entries.values()].sort((a, b) => b.viewedAt - a.viewedAt || a.url.localeCompare(b.url)).slice(0, 200) }
     }
+    // Request-start order says nothing about server commit order. Count accepted
+    // snapshots so a delayed read cannot discard a click confirmed after it began.
+    this.historyConfirmationRevision++
     this.appliedHistorySequence = Math.max(sequence, this.appliedHistorySequence)
     this.publish({ history, historyStatus: this.pendingReadings.length ? "pending" : "synced", error: undefined })
   }
@@ -444,10 +450,11 @@ export class AccountClientController {
         // A version-only acknowledgement cannot prove that our retained local URLs
         // survived other devices' deletions. Read the authoritative list instead.
         const sequence = ++this.historySequence
+        const confirmationBoundary = this.historyConfirmationRevision
         const history = await this.request<HistorySnapshot>("/history")
         if (!this.current(generation) || epoch !== this.historyEpoch) return false
         if (history.historyVersion < historyVersion) throw new AccountRequestError(409)
-        this.acceptHistory(history, generation, epoch, sequence, true)
+        this.acceptHistory(history, generation, epoch, sequence, confirmationBoundary)
         return true
       } catch (error) {
         if (epoch === this.historyEpoch) this.failure(error, generation, { historyStatus: "error" })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { AccountPreferences, HistorySnapshot, PreferencesSnapshot } from "../shared/account"
+import type { AccountPreferences, HistorySnapshot, PreferencesSnapshot, ReadingInput } from "../shared/account"
 import { AccountClientController, AccountRequestError, ColumnRestoration, clearLegacyAccountStorage, createAccountRequest, readGuestPreferences, rebasePreferenceIntent, saveGuestPreferences } from "../shared/account-client-state"
 import type { AccountRequest, AccountSession } from "../shared/account-client-state"
 
@@ -338,6 +338,66 @@ describe("account client lifecycle", () => {
     wait.resolve({ historyVersion: 1, entries: [] })
     expect(await deletion).toBe(true)
     expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [entry] })
+  })
+  it.each(["new", "deleted"])("preserves an earlier-started %s click confirmed after the deletion GET captured its list", async (target) => {
+    const h = harness()
+    await h.client.initialize()
+    const deletionAck = deferred<{ historyVersion: number }>()
+    const deletionCommitted = deferred<void>()
+    const readingStarted = deferred<ReadingInput>()
+    const readingAck = deferred<HistorySnapshot>()
+    const authoritativeStarted = deferred<HistorySnapshot>()
+    const authoritativeAck = deferred<HistorySnapshot>()
+    let server: HistorySnapshot = { historyVersion: 0, entries: [] }
+    let captureAuthoritative = false
+    h.intercept((path, options) => {
+      if (path === "/history/delete") {
+        server = { historyVersion: 1, entries: [] }
+        h.setHistory(server)
+        deletionCommitted.resolve()
+        return deletionAck.promise
+      }
+      if (path === "/history" && options.method === "POST") {
+        const input = options.body as ReadingInput
+        readingStarted.resolve(input)
+        // The fake server enforces the real deletion generation before accepting a click.
+        if (input.historyVersion !== server.historyVersion) return Promise.reject(new AccountRequestError(409, { data: { snapshot: server } }))
+        return readingAck.promise
+      }
+      if (path === "/history" && !options.method && captureAuthoritative) {
+        authoritativeStarted.resolve(structuredClone(server))
+        return authoritativeAck.promise
+      }
+    })
+    const deletion = h.client.deleteHistory("https://example.com/deleted")
+    await deletionCommitted.promise
+    // A real ordinary GET supplies version 1 before this click begins; no v0 POST is accepted.
+    await h.client.loadHistory()
+    const reading = h.client.recordReading({ sourceId: "baidu", title: "confirmed click", url: `https://example.com/${target}` })
+    const input = await readingStarted.promise
+    expect(input.historyVersion).toBe(1)
+    captureAuthoritative = true
+    deletionAck.resolve({ historyVersion: 1 })
+    const captured = await authoritativeStarted.promise
+    expect(captured).toEqual({ historyVersion: 1, entries: [] })
+    // This earlier-started POST now commits, after the authoritative GET captured empty v1.
+    expect(input.historyVersion).toBe(server.historyVersion)
+    const entry = { requestId: input.requestId, sourceId: input.sourceId, title: input.title, url: input.url, viewedAt: 123 }
+    server = { historyVersion: 1, entries: [entry] }
+    h.setHistory(server)
+    readingAck.resolve(structuredClone(server))
+    await reading
+    expect(h.client.getSnapshot().history.entries).toEqual([entry])
+    authoritativeAck.resolve(captured)
+    expect(await deletion).toBe(true)
+    const afterDelete = structuredClone(h.client.getSnapshot().history)
+    h.intercept(undefined)
+    await h.client.loadHistory()
+    expect({ afterDelete, afterLoad: h.client.getSnapshot().history }).toEqual({
+      afterDelete: { historyVersion: 1, entries: [entry] },
+      afterLoad: { historyVersion: 1, entries: [entry] },
+    })
+    expect(h.client.getSnapshot().historyStatus).toBe("synced")
   })
   it("uses the Cloudflare-compatible POST deletion endpoint with an explicit JSON body", async () => {
     const h = harness()
