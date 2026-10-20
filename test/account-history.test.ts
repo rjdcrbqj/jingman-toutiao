@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs"
+import { createServer, request as nodeRequest } from "node:http"
 import { createDatabase } from "db0"
 import sqlite from "db0/connectors/better-sqlite3"
-import { createApp, defineEventHandler, toWebHandler } from "h3"
+import { createApp, defineEventHandler, toNodeListener, toWebHandler } from "h3"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { getAccountConfig } from "../server/account/config"
 import { createAccountSessionService } from "../server/account/session"
 import { AccountStore } from "../server/account/store"
 import { createHistoryHandler } from "../server/api/account/history"
+import { createHistoryDeleteHandler } from "../server/api/account/history/delete.post"
 import type { HistorySnapshot } from "../shared/account"
 
 const origin = "https://news.example"
@@ -15,6 +17,7 @@ let db: ReturnType<typeof createDatabase>
 let store: AccountStore
 let cookies: Record<string, string>
 let handler: ReturnType<typeof toWebHandler>
+let app: ReturnType<typeof createApp>
 let now: number
 
 beforeEach(async () => {
@@ -32,19 +35,26 @@ beforeEach(async () => {
     cookies[id] = response.headers.get("set-cookie")!.split(";")[0]
   }
   now = 1_800_000_000_000
-  handler = toWebHandler(createApp().use(createHistoryHandler({ config, store: () => store, sessions, now: () => now })))
+  const deps = { config, store: () => store, sessions, now: () => now }
+  app = createApp()
+    .use("/api/account/history/delete", createHistoryDeleteHandler(deps))
+    .use("/api/account/history", createHistoryHandler(deps))
+  handler = toWebHandler(app)
 })
 afterEach(async () => db.dispose())
 
 function reading(index = 0, historyVersion = 0, url = `https://article.example/${index}`) {
   return { requestId: `request-${String(index).padStart(4, "0")}`, historyVersion, url, title: `新闻${index}`, sourceId: "baidu" }
 }
-function request(account = "a", method = "GET", body?: unknown, headers: Record<string, string> = {}) {
-  return handler(new Request(`${origin}/api/account/history`, {
+function request(account = "a", method = "GET", body?: unknown, headers: Record<string, string> = {}, suffix = "") {
+  return handler(new Request(`${origin}/api/account/history${suffix}`, {
     method,
     headers: { "cookie": cookies[account] ?? "", origin, "content-type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   }))
+}
+function deleteHistory(account = "a", body: unknown = {}, headers: Record<string, string> = {}) {
+  return request(account, "POST", body, headers, "/delete")
 }
 
 describe("history HTTP boundary with real sessions and SQLite", () => {
@@ -54,17 +64,17 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
     expect(await a.json()).toEqual({ historyVersion: 0, entries: [{ requestId: "request-0000", url: "https://article.example/0", title: "新闻0", sourceId: "baidu", viewedAt: now }] })
     expect(await (await request("b")).json()).toEqual({ historyVersion: 0, entries: [] })
     expect((await request("b", "POST", { ...reading(), title: "B的新闻" })).status).toBe(200)
-    expect(await (await request("a", "DELETE", {})).json()).toEqual({ historyVersion: 1 })
+    expect(await (await deleteHistory()).json()).toEqual({ historyVersion: 1 })
     expect(await (await request("a")).json()).toEqual({ historyVersion: 1, entries: [] })
     expect((await (await request("b")).json() as HistorySnapshot).entries[0].title).toBe("B的新闻")
     expect(a.headers.get("cache-control")).toBe("no-store")
   })
 
-  it.each(["GET", "POST", "DELETE"])("rejects accountId query on %s and changes neither account", async (method) => {
-    const response = await handler(new Request(`${origin}/api/account/history?accountId=b`, {
+  it.each([{ method: "GET", suffix: "" }, { method: "POST", suffix: "" }, { method: "POST", suffix: "/delete" }])("rejects accountId query on $method $suffix and changes neither account", async ({ method, suffix }) => {
+    const response = await handler(new Request(`${origin}/api/account/history${suffix}?accountId=b`, {
       method,
       headers: { "cookie": cookies.a, origin, "content-type": "application/json" },
-      body: method === "GET" ? undefined : JSON.stringify(method === "POST" ? reading() : {}),
+      body: method === "GET" ? undefined : JSON.stringify(suffix ? {} : reading()),
     }))
     expect(response.status).toBe(400)
     expect(response.headers.get("cache-control")).toBe("no-store")
@@ -96,7 +106,7 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
 
   it.each([{}, { url: "https://article.example/0" }])("rejects delayed writes after deletion %# and allows new clicks at the fresh generation", async (deletion) => {
     await request("a", "POST", reading())
-    const deleted = await request("a", "DELETE", deletion)
+    const deleted = await deleteHistory("a", deletion)
     expect(deleted.status).toBe(200)
     expect(deleted.headers.get("cache-control")).toBe("no-store")
     expect(await deleted.json()).toEqual({ historyVersion: 1 })
@@ -111,17 +121,17 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
   })
 
   it.each([
-    ["POST", { ...reading(), accountId: "b" }],
-    ["POST", { ...reading(), viewedAt: 1 }],
-    ["POST", { ...reading(), historyVersion: -1 }],
-    ["POST", { ...reading(), url: "javascript:alert(1)" }],
-    ["POST", { ...reading(), sourceId: "unknown" }],
-    ["DELETE", { accountId: "b" }],
-    ["DELETE", { url: "" }],
-    ["DELETE", { url: "file:///secret" }],
-    ["DELETE", null],
-  ])("rejects invalid personal-data input %#", async (method, body) => {
-    const response = await request("a", method as string, body)
+    ["", { ...reading(), accountId: "b" }],
+    ["", { ...reading(), viewedAt: 1 }],
+    ["", { ...reading(), historyVersion: -1 }],
+    ["", { ...reading(), url: "javascript:alert(1)" }],
+    ["", { ...reading(), sourceId: "unknown" }],
+    ["/delete", { accountId: "b" }],
+    ["/delete", { url: "" }],
+    ["/delete", { url: "file:///secret" }],
+    ["/delete", null],
+  ])("rejects invalid personal-data input %#", async (suffix, body) => {
+    const response = await request("a", "POST", body, {}, suffix as string)
     expect(response.status).toBe(400)
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await store.getHistory("a")).toEqual({ historyVersion: 0, entries: [] })
@@ -129,19 +139,19 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
   })
 
   it("requires authentication on every supported method", async () => {
-    for (const method of ["GET", "POST", "DELETE"]) {
-      const response = await request("missing", method, method === "GET" ? undefined : reading())
+    for (const { method, suffix } of [{ method: "GET", suffix: "" }, { method: "POST", suffix: "" }, { method: "POST", suffix: "/delete" }]) {
+      const response = await request("missing", method, method === "GET" ? undefined : reading(), {}, suffix)
       expect(response.status).toBe(401)
       expect(response.headers.get("cache-control")).toBe("no-store")
     }
   })
 
-  it.each(["expired", "revoked"])("rejects old %s cookies on GET/POST/DELETE while B stays readable", async (state) => {
+  it.each(["expired", "revoked"])("rejects old %s cookies on reads, clicks, and deletion while B stays readable", async (state) => {
     await request("a", "POST", reading())
     if (state === "expired") await store.run("UPDATE account_sessions SET expires_at = 0 WHERE account_id = ?", ["a"])
     else await store.run("DELETE FROM account_sessions WHERE account_id = ?", ["a"])
-    for (const method of ["GET", "POST", "DELETE"]) {
-      const response = await request("a", method, method === "GET" ? undefined : method === "POST" ? reading(1) : {})
+    for (const { method, suffix } of [{ method: "GET", suffix: "" }, { method: "POST", suffix: "" }, { method: "POST", suffix: "/delete" }]) {
+      const response = await request("a", method, method === "GET" ? undefined : suffix ? {} : reading(1), {}, suffix)
       expect(response.status).toBe(401)
       expect(response.headers.get("cache-control")).toBe("no-store")
     }
@@ -149,11 +159,51 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
     expect((await store.getHistory("a"))?.entries).toHaveLength(1)
   })
 
-  it.each(["POST", "DELETE"])("requires same-origin %s and refuses unsupported verbs", async (method) => {
-    const response = await request("a", method, method === "POST" ? reading() : {}, { origin: "https://evil.example" })
+  it.each(["", "/delete"])("requires same-origin POST %s and refuses unsupported verbs", async (suffix) => {
+    const response = await request("a", "POST", suffix ? {} : reading(), { origin: "https://evil.example" }, suffix)
     expect(response.status).toBe(403)
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect((await request("a", "PATCH", {})).status).toBe(405)
     expect(await store.getHistory("a")).toEqual({ historyVersion: 0, entries: [] })
+  })
+
+  it.each(["GET", "PATCH", "DELETE"])("refuses %s on the deletion endpoint without changing history", async (method) => {
+    const response = await request("a", method, method === "GET" ? undefined : {}, {}, "/delete")
+    expect(response.status).toBe(405)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(await store.getHistory("a")).toEqual({ historyVersion: 0, entries: [] })
+  })
+
+  it("returns 405 for legacy DELETE before waiting for an absent body advertised by Content-Length", async () => {
+    const server = createServer(toNodeListener(app))
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+    const address = server.address()
+    if (!address || typeof address === "string") throw new Error("测试服务地址无效")
+    const req = nodeRequest({
+      hostname: "127.0.0.1",
+      port: address.port,
+      path: "/api/account/history",
+      method: "DELETE",
+      headers: { "cookie": cookies.a, origin, "content-type": "application/json", "content-length": "32" },
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const response = new Promise<{ status: number | undefined, cache: string | string[] | undefined }>((resolve, reject) => {
+        req.on("response", (res) => {
+          res.resume()
+          resolve({ status: res.statusCode, cache: res.headers["cache-control"] })
+        })
+        req.on("error", reject)
+        timer = setTimeout(() => reject(new Error("DELETE 未在缺失请求体时及时返回405")), 1000)
+      })
+      req.end()
+      expect(await response).toEqual({ status: 405, cache: "no-store" })
+      expect(await store.getHistory("a")).toEqual({ historyVersion: 0, entries: [] })
+    } finally {
+      clearTimeout(timer)
+      req.destroy()
+      server.closeAllConnections()
+      await new Promise<void>(resolve => server.close(() => resolve()))
+    }
   })
 })

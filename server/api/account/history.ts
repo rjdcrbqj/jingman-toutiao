@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getQuery, readBody } from "h3"
-import { validateHistoryDeletion, validateReadingInput } from "@shared/account"
+import { validateReadingInput } from "@shared/account"
 import { getAccountConfig } from "../../account/config"
 import { accountSessionService } from "../../account/session"
 import { accountNoStore, assertSameOrigin } from "../../account/security"
@@ -10,7 +10,7 @@ export interface HistoryHandlerDependencies extends PreferencesHandlerDependenci
   now?: () => number
 }
 
-export function createHistoryHandler(deps: HistoryHandlerDependencies = {
+export const historyHandlerDependencies: HistoryHandlerDependencies = {
   config: getAccountConfig,
   sessions: accountSessionService,
   store: () => {
@@ -18,25 +18,16 @@ export function createHistoryHandler(deps: HistoryHandlerDependencies = {
     if (!db) throw createError({ statusCode: 503, message: "账号数据库不可用" })
     return new AccountStore(db)
   },
-}) {
+}
+
+export function createHistoryHandler(deps: HistoryHandlerDependencies = historyHandlerDependencies) {
   return defineEventHandler(async (event) => {
     accountNoStore(event)
-    if (!["GET", "POST", "DELETE"].includes(event.method)) throw createError({ statusCode: 405, message: "不支持的请求方法" })
+    if (!["GET", "POST"].includes(event.method)) throw createError({ statusCode: 405, message: "不支持的请求方法" })
     if (event.method !== "GET") assertSameOrigin(event, deps.config())
     const { id } = await deps.sessions.requireAccount(event)
     if (Object.keys(getQuery(event)).length) throw createError({ statusCode: 400, message: "不支持查询参数" })
     const store = await deps.store()
-    if (event.method === "DELETE") {
-      let input: ReturnType<typeof validateHistoryDeletion>
-      try {
-        input = validateHistoryDeletion(await readBody(event))
-      } catch {
-        throw createError({ statusCode: 400, message: "历史删除请求无效" })
-      }
-      const historyVersion = input.url === undefined ? await store.clearHistory(id) : await store.deleteReading(id, input.url)
-      if (historyVersion === null) throw createError({ statusCode: 401, message: "登录已失效" })
-      return { historyVersion }
-    }
     let stale = false
     if (event.method === "POST") {
       let input: ReturnType<typeof validateReadingInput>
