@@ -77,7 +77,8 @@ export function AccountPrivacy() {
 export function AccountDialog() {
   const account = useAccount()
   const ref = useRef<HTMLDialogElement>(null)
-  const visible = !(account.user && account.status === "loading") && !!account.dialog && (!!account.user || account.dialog === "login")
+  const visible = !!account.dialog && (!!account.user || account.dialog === "login")
+  const confirming = !!account.user && account.status !== "authenticated"
   useEffect(() => {
     if (visible) ref.current?.showModal()
   }, [visible])
@@ -99,7 +100,9 @@ export function AccountDialog() {
           <button type="button" className="icon-button" aria-label="关闭账号窗口" autoFocus onClick={() => account.openDialog(null)}><span className="i-ph:x" aria-hidden="true" /></button>
         </div>
         <AccountStatus />
-        {account.user ? account.dialog === "history" ? <History /> : <Profile /> : <Login />}
+        <div hidden={confirming} inert={confirming}>
+          {account.user ? account.dialog === "history" ? <History /> : <Profile /> : <Login />}
+        </div>
         <AccountPrivacy />
       </div>
     </dialog>

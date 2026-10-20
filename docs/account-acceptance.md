@@ -2,6 +2,10 @@
 
 更新：2026-10-20。**已核实：最终审查 F1/F2/F3 的本地修复与14文件283测试、完整类型检查和本轮变更lint。待完成：本修复范围复审、新Cloudflare构建与实际同源共享Cookie预览、真实提供方和生产启用。** 上轮代码检查点和预览证据仍是历史场景的有效记录，不能替代新修复验收。[配置与操作交接](account-setup.md)列明接口约定及下一步。完整修复记录见 `.superpowers/sdd/2026-10-20-account-sync/final-fix-report.md`。
 
+## B1最小纠正（后续范围复审待完成）
+
+F1/F2/F3范围复审判定原项已解决，但发现同账号页面恢复会卸载绑定表单的B1。现已仅修正AccountDialog：同owner重确认时保留子树/稳定key，loading或error期间隐藏且禁用个人内容；换owner、退出或关闭时销毁。实际AccountDialog React服务端渲染路径与真实controller的3项定向回归从2失败/1通过转为3通过，完整类型检查与两文件lint退出0；没有重跑此前283项或CF构建。SSR证明子树连续性/属性和控制器边界，不代表浏览器中phone/code/challenge/倒计时状态已实测保留。该真实UI验收、新构建及仅B1差异复审仍由控制者完成。日志为`../evidence/accounts-B1-{red,green,typecheck,lint}.log`，报告为SDD目录的`B1-fix-report.md`。
+
 ## 本次合并修复波次
 
 F1：每个账号专属请求先认证Cookie，再校验 `X-Account-Identity`，缺失/不符为412；与版本409分开，旧账号意图不得重放到新账号。真实H3/SQLite、真实客户端传输及原生BroadcastChannel/EventTarget覆盖所有九类入口、通知正常/丢失/延迟、session发现与个人读取间Cookie切换、旧绑定回调、同账号独立会话及有效绑定。外部短信/Turnstile/微信边界为内存适配器，未调用真实提供方。
