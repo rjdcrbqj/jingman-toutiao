@@ -25,7 +25,7 @@ export function createHistoryHandler(deps: HistoryHandlerDependencies = historyH
     accountNoStore(event)
     if (!["GET", "POST"].includes(event.method)) throw createError({ statusCode: 405, message: "不支持的请求方法" })
     if (event.method !== "GET") assertSameOrigin(event, deps.config())
-    const { id } = await deps.sessions.requireAccount(event)
+    const { id } = await deps.sessions.requireAccount(event, true)
     if (Object.keys(getQuery(event)).length) throw createError({ statusCode: 400, message: "不支持查询参数" })
     const store = await deps.store()
     let stale = false

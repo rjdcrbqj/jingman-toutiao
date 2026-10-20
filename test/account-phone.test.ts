@@ -220,7 +220,7 @@ describe("phone OTP with real SQLite", () => {
 })
 
 describe("phone HTTP boundaries", () => {
-  const request = (handler: EventHandler, body: unknown, cookie?: string, requestOrigin = origin) => toWebHandler(createApp().use(handler))(new Request(`${origin}/api/account/phone`, { method: "POST", headers: { "content-type": "application/json", "origin": requestOrigin, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }))
+  const request = (handler: EventHandler, body: unknown, cookie?: string, requestOrigin = origin, identity?: string) => toWebHandler(createApp().use(handler))(new Request(`${origin}/api/account/phone`, { method: "POST", headers: { "content-type": "application/json", "origin": requestOrigin, ...(identity ? { "x-account-identity": identity } : {}), ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }))
   it.each(["expired", "revoked"])("allows fresh login with an %s session cookie while requiring a valid matching binding session", async (state) => {
     await store.createAccount("owner")
     await store.createAccount("other")
@@ -247,13 +247,13 @@ describe("phone HTTP boundaries", () => {
 
     const bindInput = { ...input, phone: "13900139000", purpose: "bind" }
     expect((await request(createPhoneSendHandler(deps), bindInput, `${oldCookie}; ${browserCookie}`)).status).toBe(401)
-    const sentBind = await request(createPhoneSendHandler(deps), bindInput, `${ownerCookie}; ${browserCookie}`)
+    const sentBind = await request(createPhoneSendHandler(deps), bindInput, `${ownerCookie}; ${browserCookie}`, origin, "owner")
     expect(sentBind.status).toBe(200)
     const bindChallenge = await sentBind.json() as { challengeId: string }
     const bindVerification = { challengeId: bindChallenge.challengeId, code: sent[1].code }
     expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${oldCookie}; ${browserCookie}`)).status).toBe(401)
-    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${otherCookie}; ${browserCookie}`)).status).toBe(403)
-    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${ownerCookie}; ${browserCookie}`)).status).toBe(200)
+    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${otherCookie}; ${browserCookie}`, origin, "other")).status).toBe(403)
+    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${ownerCookie}; ${browserCookie}`, origin, "owner")).status).toBe(200)
     const phoneHash = await hmacDigest(config.secret, "phone:+8613900139000")
     expect(await store.get("SELECT account_id FROM account_identities WHERE identifier = ?", [phoneHash])).toEqual({ account_id: "owner" })
   })

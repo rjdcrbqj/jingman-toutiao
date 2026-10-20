@@ -16,6 +16,7 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE"
   body?: unknown
   signal?: AbortSignal
+  expectedIdentity?: string
 }
 export type AccountRequest = <T>(path: string, options?: RequestOptions) => Promise<T>
 export type PhonePurpose = "login" | "bind"
@@ -38,7 +39,7 @@ export class AccountRequestError extends Error {
   readonly snapshot: unknown
   constructor(public readonly status: number, body?: unknown) {
     // Never retain request bodies (phone, OTP, Turnstile proof) in errors or logs.
-    super(status === 401 ? "登录已过期，请重新登录" : status === 429 ? "操作频繁，请稍后重试" : status === 409 ? "数据已更新，请重试" : "账号请求失败，请重试")
+    super(status === 412 ? "账号已变化，请重新确认登录状态" : status === 401 ? "登录已过期，请重新登录" : status === 429 ? "操作频繁，请稍后重试" : status === 409 ? "数据已更新，请重试" : "账号请求失败，请重试")
     this.snapshot = (body as { data?: { snapshot?: unknown } } | undefined)?.data?.snapshot
   }
 }
@@ -100,6 +101,9 @@ export class AccountClientController {
   private historyConfirmationRevision = 0
   private historyDeletion = Promise.resolve(false)
   private logoutPending = false
+  private logoutIdentity?: string
+  private reconciling = false
+  private identityListeners = new Set<() => void>()
 
   constructor(private readonly options: ClientOptions) {
     this.guest = copy(options.guest)
@@ -112,6 +116,17 @@ export class AccountClientController {
     return () => {
       this.listeners.delete(listener)
     }
+  }
+
+  onIdentityChange = (listener: () => void): (() => void) => {
+    this.identityListeners.add(listener)
+    return () => {
+      this.identityListeners.delete(listener)
+    }
+  }
+
+  private identityChanged() {
+    for (const listener of this.identityListeners) listener()
   }
 
   private publish(update: Partial<AccountClientSnapshot>) {
@@ -134,8 +149,12 @@ export class AccountClientController {
     return generation === this.state.generation && !this.abort.signal.aborted
   }
 
+  private assertIntentGeneration(generation: number) {
+    if (!this.current(generation)) throw new AccountRequestError(412)
+  }
+
   private request<T>(path: string, options: RequestOptions = {}) {
-    return this.options.request<T>(path, { ...options, signal: this.abort.signal })
+    return this.options.request<T>(path, { expectedIdentity: this.state.user?.account.id, ...options, signal: this.abort.signal })
   }
 
   private resetAccount() {
@@ -156,10 +175,31 @@ export class AccountClientController {
     this.publish({ status: "guest", syncStatus: "idle", error: undefined })
   }
 
-  private failure(error: unknown, generation: number, update: Partial<AccountClientSnapshot>) {
+  private async failure(error: unknown, generation: number, update: Partial<AccountClientSnapshot>) {
     if (!this.current(generation)) return
-    if (error instanceof AccountRequestError && error.status === 401) this.becomeGuest()
-    else this.publish({ ...update, error: "连接失败，数据尚未同步，可重试" })
+    if (error instanceof AccountRequestError && error.status === 412) {
+      this.advance()
+      this.logoutPending = false
+      this.logoutIdentity = undefined
+      this.resetAccount()
+      this.publish({ status: "loading", syncStatus: "loading", error: undefined })
+      // A mismatch never enters CAS retry or transfers the previous identity's queue.
+      // Bound discovery retries if the shared Cookie keeps changing while we reload.
+      if (this.reconciling) {
+        this.publish({ status: "error", syncStatus: "pending", error: error.message })
+        return
+      }
+      this.reconciling = true
+      try {
+        await this.refreshSession()
+      } finally {
+        this.reconciling = false
+      }
+    } else if (error instanceof AccountRequestError && error.status === 401) {
+      this.becomeGuest()
+    } else {
+      this.publish({ ...update, error: "连接失败，数据尚未同步，可重试" })
+    }
   }
 
   private optimistic(): AccountPreferences {
@@ -169,6 +209,15 @@ export class AccountClientController {
   }
 
   initialize = async () => {
+    await this.refreshSession()
+    // Also covers a newly mounted page after the provider's login redirect.
+    if (this.state.status === "authenticated" || this.state.status === "guest") this.identityChanged()
+  }
+
+  reconfirmSession = async () => {
+    // Resume/other-tab hints hide stale personal display until the Cookie is confirmed.
+    // Keep the known owner internally so queued edits are retained only for that owner.
+    this.publish({ preferences: copy(this.guest), history: emptyHistory() })
     await this.refreshSession()
   }
 
@@ -203,7 +252,7 @@ export class AccountClientController {
       this.publish({ status: "authenticated", preferences: this.optimistic(), history, historyStatus: "synced", syncStatus: this.pending.length ? "pending" : "synced", guestImportAvailable: pristine(cloud) && this.pending.length === 0, error: undefined })
       if (this.pending.length) await this.flush()
     } catch (error) {
-      this.failure(error, generation, { status: "error", syncStatus: "pending", historyStatus: "error" })
+      await this.failure(error, generation, { status: "error", syncStatus: "pending", historyStatus: "error" })
     }
   }
 
@@ -264,7 +313,7 @@ export class AccountClientController {
               this.publish({ preferences: this.optimistic() })
               if (++conflicts < 3) continue
             }
-            this.failure(error, generation, { syncStatus: "pending" })
+            await this.failure(error, generation, { syncStatus: "pending" })
             return
           }
         }
@@ -300,13 +349,16 @@ export class AccountClientController {
 
   logout = async () => {
     const generation = this.advance()
+    this.logoutIdentity ??= this.state.user?.account.id
     this.logoutPending = true
     this.resetAccount()
     this.publish({ status: "loading", syncStatus: "loading", error: undefined })
     try {
-      await this.request("/logout", { method: "POST" })
+      await this.request("/logout", { method: "POST", expectedIdentity: this.logoutIdentity })
       if (!this.current(generation)) return
       this.logoutPending = false
+      this.logoutIdentity = undefined
+      this.identityChanged()
       this.publish({ status: "guest", syncStatus: "idle", error: undefined })
     } catch (error) {
       // 401 also means there is no live session left to revoke.
@@ -314,12 +366,13 @@ export class AccountClientController {
         this.logoutPending = false
         this.publish({ status: "guest", syncStatus: "idle", error: undefined })
       } else {
-        this.failure(error, generation, { status: "error", syncStatus: "pending" })
+        await this.failure(error, generation, { status: "error", syncStatus: "pending" })
       }
     }
   }
 
-  sendOTP = async (input: PhoneSendInput): Promise<PhoneChallenge> => {
+  sendOTP = async (input: PhoneSendInput, intentGeneration = this.state.generation): Promise<PhoneChallenge> => {
+    this.assertIntentGeneration(intentGeneration)
     if (this.logoutPending) throw new AccountRequestError(409)
     const generation = this.state.generation
     try {
@@ -327,41 +380,48 @@ export class AccountClientController {
       if (!this.current(generation)) throw new AccountRequestError(409)
       return challenge
     } catch (error) {
-      if (this.current(generation) && error instanceof AccountRequestError && error.status === 401) this.becomeGuest()
+      if (this.current(generation) && error instanceof AccountRequestError && [401, 412].includes(error.status)) await this.failure(error, generation, {})
       throw error
     }
   }
 
-  loginPhone = async (input: PhoneVerificationInput) => {
+  loginPhone = async (input: PhoneVerificationInput, intentGeneration = this.state.generation) => {
+    this.assertIntentGeneration(intentGeneration)
     if (this.logoutPending) throw new AccountRequestError(409)
+    const expectedIdentity = this.state.user?.account.id
     const generation = this.advance()
     this.resetAccount()
     this.publish({ status: "loading", syncStatus: "loading" })
     try {
-      await this.request("/phone/verify", { method: "POST", body: input })
+      await this.request("/phone/verify", { method: "POST", body: input, expectedIdentity })
+      this.identityChanged()
       if (this.current(generation)) await this.refreshSession()
     } catch (error) {
       if (this.current(generation)) {
-        this.publish({ status: "guest", syncStatus: "idle" })
+        if (error instanceof AccountRequestError && error.status === 412) await this.failure(error, generation, {})
+        else this.publish({ status: "guest", syncStatus: "idle" })
         throw error
       }
     }
   }
 
-  bindPhone = async (input: PhoneVerificationInput) => {
+  bindPhone = async (input: PhoneVerificationInput, intentGeneration = this.state.generation) => {
+    this.assertIntentGeneration(intentGeneration)
     if (!this.state.user || this.logoutPending) throw new AccountRequestError(401)
     const generation = this.state.generation
     try {
       await this.request("/phone/verify", { method: "POST", body: input })
       if (!this.current(generation)) throw new AccountRequestError(409)
+      this.identityChanged()
       await this.refreshSession()
     } catch (error) {
-      if (this.current(generation) && error instanceof AccountRequestError && error.status === 401) this.becomeGuest()
+      if (this.current(generation) && error instanceof AccountRequestError && [401, 412].includes(error.status)) await this.failure(error, generation, {})
       throw error
     }
   }
 
-  startWechat = async (purpose: PhonePurpose = "login"): Promise<string> => {
+  startWechat = async (purpose: PhonePurpose = "login", intentGeneration = this.state.generation): Promise<string> => {
+    this.assertIntentGeneration(intentGeneration)
     if (this.logoutPending || (purpose === "bind" && !this.state.user)) throw new AccountRequestError(401)
     const generation = this.state.generation
     try {
@@ -371,7 +431,7 @@ export class AccountClientController {
       if (destination.protocol !== "https:" || destination.hostname !== "open.weixin.qq.com") throw new AccountRequestError(400)
       return url
     } catch (error) {
-      if (this.current(generation) && error instanceof AccountRequestError && error.status === 401) this.becomeGuest()
+      if (this.current(generation) && error instanceof AccountRequestError && [401, 412].includes(error.status)) await this.failure(error, generation, {})
       throw error
     }
   }
@@ -405,7 +465,7 @@ export class AccountClientController {
       const history = await this.request<HistorySnapshot>("/history")
       this.acceptHistory(history, generation, epoch, sequence)
     } catch (error) {
-      if (epoch === this.historyEpoch && sequence >= this.appliedHistorySequence) this.failure(error, generation, { historyStatus: "error" })
+      if (epoch === this.historyEpoch && sequence >= this.appliedHistorySequence) await this.failure(error, generation, { historyStatus: "error" })
     }
   }
 
@@ -432,7 +492,7 @@ export class AccountClientController {
         this.pendingReadings = this.pendingReadings.filter(reading => reading.historyVersion >= snapshot.historyVersion)
         this.acceptHistory(snapshot, generation, epoch, sequence)
       } else {
-        this.failure(error, generation, { historyStatus: "pending" })
+        await this.failure(error, generation, { historyStatus: "pending" })
       }
     }
   }
@@ -457,7 +517,7 @@ export class AccountClientController {
         this.acceptHistory(history, generation, epoch, sequence, confirmationBoundary)
         return true
       } catch (error) {
-        if (epoch === this.historyEpoch) this.failure(error, generation, { historyStatus: "error" })
+        if (epoch === this.historyEpoch) await this.failure(error, generation, { historyStatus: "error" })
         return false
       }
     }
@@ -472,6 +532,7 @@ export class AccountClientController {
   dispose = () => {
     this.advance()
     this.listeners.clear()
+    this.identityListeners.clear()
   }
 }
 
@@ -490,7 +551,11 @@ export function createAccountRequest(fetcher: typeof fetch = fetch): AccountRequ
       credentials: "same-origin" as const,
       cache: "no-store" as const,
       signal: options.signal,
-      ...(options.body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(options.body) }),
+      headers: {
+        ...(options.expectedIdentity === undefined ? {} : { "X-Account-Identity": options.expectedIdentity }),
+        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     }
     const response = await fetcher(`/api/account${path}`, init)
     const body = await response.json().catch(() => undefined)
@@ -538,6 +603,7 @@ export class ColumnRestoration {
   private restored = false
   private navigated = false
   private expectedPath?: string
+  private identity?: string
 
   constructor(private readonly initialPath: string) {
     this.lastPath = initialPath
@@ -547,6 +613,17 @@ export class ColumnRestoration {
   private column(path: string): ColumnID | null {
     const id = path === "/" ? "hottest" : path.startsWith("/c/") ? path.slice(3) : null
     return id && id in columns ? id as ColumnID : null
+  }
+
+  updateAccount(path: string, account: AccountClientSnapshot) {
+    const ready = account.status === "authenticated" || account.status === "guest"
+    const identity = account.user?.account.id ?? "guest"
+    if (ready && identity !== this.identity) {
+      this.restored = false
+      if (this.identity !== undefined && (this.navigated || this.initialPath !== "/")) this.pending = this.column(path)
+      this.identity = identity
+    }
+    return this.update(path, ready, account.preferences.column)
   }
 
   update(path: string, ready: boolean, savedColumn: ColumnID): { restore?: ColumnID, save?: ColumnID } {
@@ -561,7 +638,7 @@ export class ColumnRestoration {
     if (!ready) return {}
     if (!this.restored) {
       this.restored = true
-      if (!this.navigated && this.initialPath === "/" && path === "/" && savedColumn !== "hottest") {
+      if (!this.navigated && this.initialPath === "/" && path !== `/c/${savedColumn}` && !(path === "/" && savedColumn === "hottest")) {
         this.expectedPath = `/c/${savedColumn}`
         return { restore: savedColumn }
       }

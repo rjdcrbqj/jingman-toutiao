@@ -9,7 +9,7 @@ export function createHistoryDeleteHandler(deps: HistoryHandlerDependencies = hi
     accountNoStore(event)
     if (event.method !== "POST") throw createError({ statusCode: 405, message: "不支持的请求方法" })
     assertSameOrigin(event, deps.config())
-    const { id } = await deps.sessions.requireAccount(event)
+    const { id } = await deps.sessions.requireAccount(event, true)
     if (Object.keys(getQuery(event)).length) throw createError({ statusCode: 400, message: "不支持查询参数" })
     let input: ReturnType<typeof validateHistoryDeletion>
     try {

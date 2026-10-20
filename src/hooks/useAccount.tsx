@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import type { AccountClientController, PhonePurpose } from "@shared/account-client-state"
+import { connectAccountLifecycle } from "@shared/account-lifecycle"
 import { createBrowserAccountClient } from "~/account/client"
 
 export type AccountDialog = "login" | "account" | "history" | null
@@ -19,8 +20,8 @@ function useAccountValue(controller: AccountClientController) {
     sendOTP: controller.sendOTP,
     loginPhone: controller.loginPhone,
     bindPhone: controller.bindPhone,
-    startWechat: async (purpose: PhonePurpose = "login") => {
-      window.location.assign(await controller.startWechat(purpose))
+    startWechat: async (purpose: PhonePurpose = "login", generation = snapshot.generation) => {
+      window.location.assign(await controller.startWechat(purpose, generation))
     },
     logout: controller.logout,
     updatePreferences: controller.updatePreferences,
@@ -42,8 +43,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }))
   const value = useAccountValue(controller)
   useEffect(() => {
+    const disconnect = connectAccountLifecycle(controller, window, document)
     void controller.initialize()
-    return controller.dispose
+    return () => {
+      disconnect()
+      controller.dispose()
+    }
   }, [controller])
   return <AccountContext value={value}>{children}</AccountContext>
 }

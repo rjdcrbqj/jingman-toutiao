@@ -29,8 +29,8 @@ export function useSync() {
   }, [account.preferences.focus, metadata, setMetadata])
 
   useEffect(() => {
-    const decision = restoration.update(pathname, account.status === "authenticated" || account.status === "guest", account.preferences.column)
+    const decision = restoration.updateAccount(pathname, account)
     if (decision.restore) void navigate({ to: "/c/$column", params: { column: decision.restore }, replace: true })
     if (decision.save) void account.updatePreferences({ column: decision.save })
-  }, [pathname, account.status, account.preferences.column, account.updatePreferences, navigate, restoration])
+  }, [pathname, account.user?.account.id, account.status, account.preferences.column, account.updatePreferences, navigate, restoration])
 }

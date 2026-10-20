@@ -143,7 +143,7 @@ describe("cookie sessions through real H3 and SQLite", () => {
   it("revokes only the current session on logout and clears its cookie", async () => {
     const first = cookieOf(await login())
     const second = cookieOf(await login())
-    const response = await request(createAccountLogoutHandler(service), "/api/account/logout", { method: "POST", headers: { origin, cookie: first } })
+    const response = await request(createAccountLogoutHandler(service), "/api/account/logout", { method: "POST", headers: { origin, "cookie": first, "x-account-identity": "account-a" } })
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true })
     expect(response.headers.get("set-cookie")).toMatch(/__Host-jingman_session=;/)

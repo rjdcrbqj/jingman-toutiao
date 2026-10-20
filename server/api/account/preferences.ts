@@ -26,7 +26,7 @@ export function createPreferencesHandler(deps: PreferencesHandlerDependencies = 
     accountNoStore(event)
     if (event.method !== "GET" && event.method !== "PATCH") throw createError({ statusCode: 405, message: "不支持的请求方法" })
     if (event.method === "PATCH") assertSameOrigin(event, deps.config())
-    const { id } = await deps.sessions.requireAccount(event)
+    const { id } = await deps.sessions.requireAccount(event, true)
     if (Object.keys(getQuery(event)).length) throw createError({ statusCode: 400, message: "不支持查询参数" })
     const store = await deps.store()
     if (event.method === "GET") {

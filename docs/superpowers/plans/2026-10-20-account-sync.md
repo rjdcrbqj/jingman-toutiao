@@ -10,7 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-20-account-sync-design.md`（已获用户批准）。
 
-**执行状态（2026-10-20）：** Task1–7及必要修复已逐项独立审查；隔离Cloudflare预览实际D1、两独立会话同步/隔离/退出、390px布局通过。最终13文件239测试、完整类型检查、全变更lint及Cloudflare构建通过；预览合成账号/会话已清空、新闻cache保留，浏览器测试状态恢复后游客重载正常。Task8文档与公共生成器尾逗号格式修复已实施；私密本地文件清理、Task8/全分支审查由控制者收尾。真实SMS/微信/Turnstile配置与真实登录、BFCache流程及生产启用尚未完成。实施历史和审查证据以执行账本为准，不把下方原计划复选框当作当前状态；交付见`docs/account-setup.md`、`docs/account-acceptance.md`。
+**最终修复补充（2026-10-20）：** 全分支审查提出的F1/F2/F3合并为一次修复；账号请求身份断言、跨标签/页面恢复确认、栏目身份生命周期与验证码浏览器Cookie续期已实现。本地14文件283测试、完整类型检查及本轮变更lint通过；新修复范围复审、Cloudflare构建和实际同源预览仍待控制者执行。F4全局npm环境维护不在本波范围。详见 `final-fix-report.md` 和 `docs/account-acceptance.md`。
+
+**修复前执行状态（2026-10-20，历史记录）：** Task1–7及必要修复已逐项独立审查；隔离Cloudflare预览实际D1、两独立会话同步/隔离/退出、390px布局通过。最终13文件239测试、完整类型检查、全变更lint及Cloudflare构建通过；预览合成账号/会话已清空、新闻cache保留，浏览器测试状态恢复后游客重载正常。Task8文档与公共生成器尾逗号格式修复已实施；私密本地文件清理、Task8/全分支审查由控制者收尾。真实SMS/微信/Turnstile配置与真实登录、BFCache流程及生产启用尚未完成。实施历史和审查证据以执行账本为准，不把下方原计划复选框当作当前状态；交付见`docs/account-setup.md`、`docs/account-acceptance.md`。
 
 ## Global Constraints
 

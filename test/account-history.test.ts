@@ -49,7 +49,7 @@ function reading(index = 0, historyVersion = 0, url = `https://article.example/$
 function request(account = "a", method = "GET", body?: unknown, headers: Record<string, string> = {}, suffix = "") {
   return handler(new Request(`${origin}/api/account/history${suffix}`, {
     method,
-    headers: { "cookie": cookies[account] ?? "", origin, "content-type": "application/json", ...headers },
+    headers: { "cookie": cookies[account] ?? "", "x-account-identity": account, origin, "content-type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   }))
 }
@@ -73,7 +73,7 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
   it.each([{ method: "GET", suffix: "" }, { method: "POST", suffix: "" }, { method: "POST", suffix: "/delete" }])("rejects accountId query on $method $suffix and changes neither account", async ({ method, suffix }) => {
     const response = await handler(new Request(`${origin}/api/account/history${suffix}?accountId=b`, {
       method,
-      headers: { "cookie": cookies.a, origin, "content-type": "application/json" },
+      headers: { "cookie": cookies.a, "x-account-identity": "a", origin, "content-type": "application/json" },
       body: method === "GET" ? undefined : JSON.stringify(suffix ? {} : reading()),
     }))
     expect(response.status).toBe(400)
@@ -184,7 +184,7 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
       port: address.port,
       path: "/api/account/history",
       method: "DELETE",
-      headers: { "cookie": cookies.a, origin, "content-type": "application/json", "content-length": "32" },
+      headers: { "cookie": cookies.a, "x-account-identity": "a", origin, "content-type": "application/json", "content-length": "32" },
     })
     let timer: ReturnType<typeof setTimeout> | undefined
     try {

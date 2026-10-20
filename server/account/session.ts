@@ -1,5 +1,5 @@
 import type { H3Event } from "h3"
-import { createError, deleteCookie, getCookie, setCookie } from "h3"
+import { createError, deleteCookie, getCookie, getHeader, setCookie } from "h3"
 import type { AccountConfig } from "./config"
 import { getAccountConfig } from "./config"
 import { AccountStore } from "./store"
@@ -35,13 +35,16 @@ export function createAccountSessionService(deps: AccountSessionDependencies) {
     return value
   }
 
-  async function requireAccount(event: H3Event): Promise<{ id: string }> {
+  async function requireAccount(event: H3Event, assertIdentity = false): Promise<{ id: string }> {
     config(event)
     const token = sessionToken(event)
     if (!token) throw createError({ statusCode: 401, message: "请先登录" })
     const store = await deps.store()
     const account = await store.get<{ id: string }>("SELECT a.id FROM account_sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?", [await sha256(token), now()])
     if (!account) throw createError({ statusCode: 401, message: "登录已失效" })
+    // The header is a precondition only. Cookie authentication above selects the account.
+    if (assertIdentity && getHeader(event, "x-account-identity") !== account.id)
+      throw createError({ statusCode: 412, message: "账号已变化，请重新确认登录状态" })
     return account
   }
 
@@ -61,6 +64,11 @@ export function createAccountSessionService(deps: AccountSessionDependencies) {
 
   async function revokeAccountSession(event: H3Event): Promise<void> {
     assertSameOrigin(event, config(event))
+    try {
+      await requireAccount(event, true)
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode !== 401) throw error
+    }
     const token = sessionToken(event)
     if (token) await (await deps.store()).run("DELETE FROM account_sessions WHERE token_hash = ?", [await sha256(token)])
     deleteCookie(event, ACCOUNT_SESSION_COOKIE, cookieOptions)

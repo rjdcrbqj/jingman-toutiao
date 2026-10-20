@@ -22,11 +22,12 @@ let store: AccountStore
 let exchange: ReturnType<typeof vi.fn<(code: string) => Promise<{ openId: string, unionId?: string }>>>
 let flow: ReturnType<typeof createWechatFlow>
 let sessions: ReturnType<typeof createAccountSessionService>
+let cookieIdentities: Map<string, string>
 
 function request(handler: EventHandler, path: string, cookie = "", body?: unknown, headers: Record<string, string> = {}) {
   return toWebHandler(createApp().use(handler))(new Request(`${origin}${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json", origin }), ...headers },
+    headers: { cookie, ...(cookieIdentities.has(cookie) ? { "x-account-identity": cookieIdentities.get(cookie)! } : {}), ...(body === undefined ? {} : { "content-type": "application/json", origin }), ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }))
 }
@@ -43,12 +44,15 @@ async function accountCookie(id: string) {
   if (!await store.getAccount(id)) await store.createAccount(id, now)
   const token = crypto.randomUUID().replaceAll("-", "").repeat(2)
   await store.run("INSERT INTO account_sessions (token_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)", [await sha256(token), id, now, now + 60_000])
-  return `${ACCOUNT_SESSION_COOKIE}=${token}`
+  const cookie = `${ACCOUNT_SESSION_COOKIE}=${token}`
+  cookieIdentities.set(cookie, id)
+  return cookie
 }
 const location = (response: Response) => response.headers.get("location")
 
 beforeEach(async () => {
   config = { ...initialConfig, wechat: { ...initialConfig.wechat! } }
+  cookieIdentities = new Map()
   now = Date.UTC(2026, 9, 20, 5)
   db = createDatabase(sqlite({ name: ":memory:" }))
   await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))

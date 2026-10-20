@@ -39,7 +39,7 @@ afterEach(async () => db.dispose())
 function request(account = "account-a", method = "GET", body?: unknown, headers: Record<string, string> = {}) {
   return handler(new Request(`${origin}/api/account/preferences`, {
     method,
-    headers: { "cookie": cookies[account] ?? "", origin, "content-type": "application/json", ...headers },
+    headers: { "cookie": cookies[account] ?? "", "x-account-identity": account, origin, "content-type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   }))
 }
@@ -60,7 +60,7 @@ describe("preferences HTTP boundary with real sessions and SQLite", () => {
   it.each(["GET", "PATCH"])("rejects client accountId query on %s instead of selecting another account", async (method) => {
     const response = await handler(new Request(`${origin}/api/account/preferences?accountId=account-b`, {
       method,
-      headers: { "cookie": cookies["account-a"], origin, "content-type": "application/json" },
+      headers: { "cookie": cookies["account-a"], "x-account-identity": "account-a", origin, "content-type": "application/json" },
       body: method === "GET" ? undefined : JSON.stringify({ version: 0, patch: { theme: "dark" } }),
     }))
     expect(response.status).toBe(400)

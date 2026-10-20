@@ -36,7 +36,7 @@ export function createWechatFlow(deps: Dependencies) {
     const config = configured(event)
     assertSameOrigin(event, config)
     if (purpose !== "login" && purpose !== "bind") throw createError({ statusCode: 400, message: "验证用途无效" })
-    const accountId = purpose === "bind" ? (await deps.sessions.requireAccount(event)).id : null
+    const accountId = purpose === "bind" ? (await deps.sessions.requireAccount(event, true)).id : null
     const previousBrowser = getCookie(event, WECHAT_BROWSER_COOKIE)
     const browser = previousBrowser && /^[a-f0-9]{64}$/.test(previousBrowser) ? previousBrowser : randomToken()
     const state = randomToken()

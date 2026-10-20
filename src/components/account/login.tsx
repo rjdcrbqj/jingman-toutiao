@@ -5,6 +5,7 @@ import { useAccount } from "~/hooks/useAccount"
 
 export function PhoneLogin({ purpose }: { purpose: "login" | "bind" }) {
   const account = useAccount()
+  const intentGeneration = account.generation
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
   const [token, setToken] = useState("")
@@ -40,7 +41,7 @@ export function PhoneLogin({ purpose }: { purpose: "login" | "bind" }) {
     setError("")
     setMessage("")
     try {
-      const result = await account.sendOTP({ phone: `+86${phone}`, turnstileToken: token, purpose })
+      const result = await account.sendOTP({ phone: `+86${phone}`, turnstileToken: token, purpose }, intentGeneration)
       setChallenge(result.challengeId)
       setCode("")
       const seconds = Math.max(60, result.retryAfter)
@@ -64,7 +65,7 @@ export function PhoneLogin({ purpose }: { purpose: "login" | "bind" }) {
         setBusy("verify")
         setError("")
         setMessage("")
-        void (purpose === "bind" ? account.bindPhone({ challengeId: challenge, code }) : account.loginPhone({ challengeId: challenge, code })).then(() => {
+        void (purpose === "bind" ? account.bindPhone({ challengeId: challenge, code }, intentGeneration) : account.loginPhone({ challengeId: challenge, code }, intentGeneration)).then(() => {
           setCode("")
           setChallenge("")
           // The hook owns session confirmation and any ensuing error state.
@@ -106,7 +107,8 @@ export function PhoneLogin({ purpose }: { purpose: "login" | "bind" }) {
 }
 
 export function WechatLogin({ purpose }: { purpose: "login" | "bind" }) {
-  const { startWechat } = useAccount()
+  const { startWechat, generation } = useAccount()
+  const intentGeneration = generation
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   return (
@@ -118,7 +120,7 @@ export function WechatLogin({ purpose }: { purpose: "login" | "bind" }) {
         onClick={() => {
           setBusy(true)
           setError("")
-          void startWechat(purpose).catch(() => {
+          void startWechat(purpose, intentGeneration).catch(() => {
             setError("微信授权尚未开始，请稍后重试。")
           }).finally(() => setBusy(false))
         }}

@@ -77,7 +77,7 @@ export function AccountPrivacy() {
 export function AccountDialog() {
   const account = useAccount()
   const ref = useRef<HTMLDialogElement>(null)
-  const visible = !!account.dialog && (!!account.user || account.dialog === "login")
+  const visible = !(account.user && account.status === "loading") && !!account.dialog && (!!account.user || account.dialog === "login")
   useEffect(() => {
     if (visible) ref.current?.showModal()
   }, [visible])
@@ -93,7 +93,7 @@ export function AccountDialog() {
         if (event.target === event.currentTarget) account.openDialog(null)
       }}
     >
-      <div className="dialog-body">
+      <div className="dialog-body" key={account.user?.account.id ?? "guest"}>
         <div className="panel-heading">
           <h2 id="account-dialog-title">{title}</h2>
           <button type="button" className="icon-button" aria-label="关闭账号窗口" autoFocus onClick={() => account.openDialog(null)}><span className="i-ph:x" aria-hidden="true" /></button>

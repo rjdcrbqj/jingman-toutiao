@@ -190,21 +190,22 @@ export const phoneHandlerDependencies: PhoneHandlerDependencies = { config: getA
 export const PHONE_BROWSER_COOKIE = "__Host-jingman_phone_browser"
 
 export async function phoneRequestContext(event: H3Event, sessions: AccountSessionService, createBrowser = false, binding = false): Promise<PhoneContext> {
-  let browserToken = getCookie(event, PHONE_BROWSER_COOKIE)
-  if ((!browserToken || !/^[a-f0-9]{64}$/.test(browserToken)) && createBrowser) {
-    browserToken = randomToken()
-    setCookie(event, PHONE_BROWSER_COOKIE, browserToken, { secure: true, httpOnly: true, sameSite: "lax", path: "/", maxAge: 1800 })
-  }
   // Pages 注入的 CF-Connecting-IP 为生产地址；不信任可自报的 X-Forwarded-For。
   const ip = getHeader(event, "cf-connecting-ip") || getRequestIP(event) || "unknown"
   let accountId: string | undefined
   if (binding || getCookie(event, ACCOUNT_SESSION_COOKIE)) {
     try {
-      accountId = (await sessions.requireAccount(event)).id
+      accountId = (await sessions.requireAccount(event, true)).id
     } catch (error) {
       // 旧会话失效时允许重新登录；绑定仍由有效会话及挑战内的原账号约束。
       if (binding || (error as { statusCode?: number }).statusCode !== 401) throw error
     }
+  }
+  let browserToken = getCookie(event, PHONE_BROWSER_COOKIE)
+  if (createBrowser) {
+    if (!browserToken || !/^[a-f0-9]{64}$/.test(browserToken)) browserToken = randomToken()
+    // Extend the browser binding across every fresh challenge without breaking older ones.
+    setCookie(event, PHONE_BROWSER_COOKIE, browserToken, { secure: true, httpOnly: true, sameSite: "lax", path: "/", maxAge: 1800 })
   }
   return { browserToken: browserToken ?? "", ip, accountId }
 }
