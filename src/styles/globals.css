@@ -4,7 +4,7 @@
 html,
 body,
 #app {
-  height: 100vh;
+  min-height: 100vh;
   margin: 0;
   padding: 0;
 }
@@ -19,12 +19,7 @@ html.dark {
   color-scheme: dark;
 }
 
-body {
-  --at-apply: color-base bg-base sprinkle-primary text-base;
-  -moz-user-select: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
+body { background: #101417; }
 
 button:disabled {
   cursor: not-allowed;
@@ -43,10 +38,7 @@ button:disabled {
 }
 
 
-*, a, button {
-  cursor: default;
-  user-select: none;
-}
+a, button { cursor: pointer; }
 
 #dropdown-menu li {
   --at-apply: hover:bg-neutral-400/10 rounded-md flex items-center p-1 gap-1;

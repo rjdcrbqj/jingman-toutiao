@@ -1,11 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
+import type { ColumnID } from "@shared/types"
+import { columns } from "@shared/metadata"
 import { Column } from "~/components/column"
 
 export const Route = createFileRoute("/c/$column")({
   component: SectionComponent,
   params: {
     parse: (params) => {
-      const column = fixedColumnIds.find(x => x === params.column.toLowerCase())
+      const column = (Object.keys(columns) as ColumnID[]).find(x => x === params.column.toLowerCase())
       if (!column) throw new Error(`"${params.column}" is not a valid column.`)
       return {
         column,

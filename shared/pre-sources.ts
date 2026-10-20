@@ -13,6 +13,16 @@ const Time = {
 }
 
 export const originSources = {
+  "amz123": {
+    name: "AMZ123",
+    title: "跨境快讯",
+    type: "realtime",
+    column: "finance",
+    color: "blue",
+    interval: Time.Fast,
+    home: "https://www.amz123.com/kx",
+    desc: "AMZ123 公开跨境电商快讯，标题链接直达原文。",
+  },
   "v2ex": {
     name: "V2EX",
     color: "slate",

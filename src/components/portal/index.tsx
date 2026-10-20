@@ -1,0 +1,254 @@
+import type { ColumnID, SourceID } from "@shared/types"
+import { useEffect, useMemo, useState } from "react"
+import { Link } from "@tanstack/react-router"
+import { useAtomValue } from "jotai"
+import { sources } from "@shared/sources"
+import { getViewSources, mergeNews, quickSources } from "@shared/portal"
+import { FeedSkeleton, NewsRow } from "./feed"
+import { usePortalNews } from "./use-news"
+import { Ranking, Timeline } from "./widgets"
+import { PortalDialog } from "./dialog"
+import { useDark } from "~/hooks/useDark"
+import { useFocus } from "~/hooks/useFocus"
+import { focusSourcesAtom } from "~/atoms"
+import "./portal.css"
+
+const navigation = [
+  { id: "hottest", label: "今日热点", icon: "i-ph:house-fill" },
+  { id: "realtime", label: "实时快讯", icon: "i-ph:clock-countdown" },
+  { id: "tech", label: "科技", icon: "i-ph:circles-four" },
+  { id: "finance", label: "财经", icon: "i-ph:chart-bar" },
+  { id: "china", label: "国内", icon: "i-ph:globe-hemisphere-east" },
+  { id: "world", label: "国际", icon: "i-ph:globe" },
+  { id: "focus", label: "我的关注", icon: "i-ph:user-circle" },
+] as const
+const titles: Record<ColumnID, string> = { hottest: "今日热点", realtime: "实时快讯", tech: "科技资讯", finance: "财经动态", china: "国内热点", world: "国际视野", focus: "我的关注", updated: "来源更新", sports: "体育资讯" }
+
+export function Portal({ column }: { column: ColumnID }) {
+  const [platform, setPlatform] = useState<SourceID | "all">("all")
+  const [query, setQuery] = useState("")
+  const [ranking, setRanking] = useState<SourceID>("baidu")
+  const [visible, setVisible] = useState(20)
+  const [dialog, setDialog] = useState<"about" | "sources" | null>(null)
+  const focusSources = useAtomValue(focusSourcesAtom)
+  const { isFocused, toggleFocus } = useFocus()
+  const { isDark, toggleDark } = useDark()
+  const baseIds = useMemo(() => getViewSources(column, focusSources), [column, focusSources])
+  const feedIds = platform === "all" ? baseIds : [platform]
+  const requestIds = [...new Set([...feedIds, ranking, ...quickSources])]
+  const { byId, refreshing, refresh, refreshSource } = usePortalNews(requestIds)
+  const responses = feedIds.flatMap(id => byId.get(id)?.data ? [byId.get(id)!.data!] : [])
+  const entries = mergeNews(responses, { query, sortByTime: column === "realtime" })
+  const loading = feedIds.some(id => byId.get(id)?.isPending)
+  const failed = feedIds.filter(id => byId.get(id)?.isError)
+  const quickResponses = quickSources.flatMap(id => byId.get(id)?.data ? [byId.get(id)!.data!] : [])
+  const rankQuery = byId.get(ranking)
+  const tabs = platform !== "all" && !baseIds.includes(platform) ? [platform, ...baseIds] : baseIds
+  const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric" })
+  useEffect(() => {
+    document.title = `京漫头条 · ${titles[column]}`
+  }, [column])
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark)
+  }, [isDark])
+  useEffect(() => {
+    setVisible(20)
+  }, [query, platform])
+
+  return (
+    <div className="portal-shell">
+      <a href="#news-content" className="skip-link">跳到资讯内容</a>
+      <aside className="portal-sidebar">
+        <Link to="/" className="portal-brand" aria-label="京漫头条首页">
+          <img src="/icon.svg" alt="" />
+          <span>
+            <strong>京漫头条</strong>
+            <small>看见正在发生的事</small>
+          </span>
+        </Link>
+        <nav aria-label="主导航" className="sidebar-nav">
+          {navigation.map(item => (
+            <Link key={item.id} to="/c/$column" params={{ column: item.id }} className={`sidebar-link ${column === item.id ? "active" : ""}`} aria-current={column === item.id ? "page" : undefined}>
+              <span className={item.icon} aria-hidden="true" />
+              <span>{item.label}</span>
+              {item.id === "focus" && focusSources.length > 0 && <small>{focusSources.length}</small>}
+            </Link>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <button type="button" onClick={() => setDialog("sources")}>
+            <span aria-hidden="true" className="i-ph:info" />
+            信息来源
+          </button>
+          <button type="button" onClick={() => setDialog("about")}>
+            <span aria-hidden="true" className="i-ph:article" />
+            关于我们
+          </button>
+          <div className="sidebar-note">
+            <span className="live-dot" />
+            {" "}
+            与世界保持连接
+          </div>
+        </div>
+      </aside>
+
+      <div className="portal-main">
+        <header className="portal-header">
+          <div className="page-heading">
+            <h1>{titles[column]}</h1>
+            <time>{date}</time>
+          </div>
+          <div className="header-actions">
+            <label className="portal-search">
+              <span className="i-ph:magnifying-glass" aria-hidden="true" />
+              <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索资讯或平台" aria-label="搜索当前资讯或平台" />
+            </label>
+            <button
+              type="button"
+              className="refresh-button"
+              disabled={refreshing}
+              onClick={() => {
+                void refresh()
+              }}
+            >
+              <span aria-hidden="true" className={`i-ph:arrow-clockwise ${refreshing ? "is-spinning" : ""}`} />
+              <span>{refreshing ? "更新中" : "刷新"}</span>
+            </button>
+            <button type="button" className="icon-button theme-toggle" onClick={toggleDark} aria-label={isDark ? "切换浅色模式" : "切换深色模式"} title={isDark ? "切换浅色模式" : "切换深色模式"}><span aria-hidden="true" className={isDark ? "i-ph:sun" : "i-ph:moon"} /></button>
+          </div>
+        </header>
+
+        <div className="platform-bar" aria-label="平台筛选">
+          <button type="button" className={platform === "all" ? "active" : ""} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
+          {tabs.map(id => (
+            <button type="button" className={platform === id ? "active" : ""} key={id} aria-pressed={platform === id} onClick={() => setPlatform(id)}>
+              {sources[id].name}
+              {tabs.filter(other => sources[other].name === sources[id].name).length > 1 ? ` · ${sources[id].title ?? "资讯"}` : ""}
+            </button>
+          ))}
+          <button type="button" className="more-sources" aria-label="查看全部信息来源" onClick={() => setDialog("sources")}><span aria-hidden="true" className="i-ph:dots-three" /></button>
+        </div>
+
+        <div className="portal-content-grid">
+          <main className="portal-panel feed-panel" id="news-content" tabIndex={-1}>
+            <div className="feed-heading">
+              <h2>{column === "focus" ? "关注动态" : column === "realtime" ? "最新动态" : "热点速览"}</h2>
+              <span className="feed-count">{responses.length > 0 ? `${entries.length} 条资讯` : loading ? "连接信息源" : "浏览公开资讯"}</span>
+            </div>
+            <div className="source-status-strip" aria-live="polite">
+              {feedIds.map((id) => {
+                const state = byId.get(id)
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={!state?.isError || state.isFetching}
+                    onClick={() => {
+                      void refreshSource(id)
+                    }}
+                    className={`source-status ${state?.isError ? "source-error" : state?.isPending ? "source-loading" : "source-ready"}`}
+                    title={state?.isError ? "暂时无法更新，点击重试" : state?.data?.status === "cache" ? "正在显示缓存内容" : "来源更新状态"}
+                  >
+                    <span />
+                    {sources[id].name}
+                    <span className="status-description">{state?.isError ? "暂不可用 ↻" : state?.isPending ? "连接中" : state?.data?.status === "cache" ? "缓存" : ""}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {entries.length > 0
+              ? <div className="news-stream">{entries.slice(0, visible).map((entry, index) => <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} />)}</div>
+              : loading
+                ? <FeedSkeleton />
+                : (
+                    <div className="feed-empty">
+                      <span className={column === "focus" && !baseIds.length ? "i-ph:star" : "i-ph:newspaper"} aria-hidden="true" />
+                      <h3>{query.trim() ? "没有找到匹配的资讯" : column === "focus" && !baseIds.length ? "从关注感兴趣的平台开始" : "这些来源暂时没有可用内容"}</h3>
+                      <p>{query.trim() ? "搜索范围为当前已加载的资讯与平台，可尝试其他关键词。" : column === "focus" && !baseIds.length ? "点亮新闻旁的星标，或在信息来源中添加关注。" : "上游平台可能正在调整或限制访问，稍后可以重试。"}</p>
+                      <button
+                        className="primary-button"
+                        type="button"
+                        onClick={() => {
+                          if (query.trim()) setQuery("")
+                          else if (column === "focus" && !baseIds.length) setDialog("sources")
+                          else void refresh()
+                        }}
+                      >
+                        {query.trim() ? "清除搜索" : column === "focus" && !baseIds.length ? "选择关注平台" : "重新获取"}
+                      </button>
+                    </div>
+                  )}
+            {entries.length > visible && (
+              <div className="load-more">
+                <button type="button" onClick={() => setVisible(count => count + 20)}>
+                  展开更多资讯
+                  <span aria-hidden="true">↓</span>
+                </button>
+                <span>
+                  已展示
+                  {Math.min(visible, entries.length)}
+                  {" "}
+                  /
+                  {entries.length}
+                  {" "}
+                  条
+                </span>
+              </div>
+            )}
+            {failed.length > 0 && entries.length > 0 && <p className="feed-notice">部分来源暂时无法更新，其他资讯仍可正常浏览。</p>}
+          </main>
+
+          <aside className="portal-widgets" aria-label="热榜与快讯">
+            <Ranking
+              id={ranking}
+              setId={setRanking}
+              response={rankQuery?.data}
+              pending={rankQuery?.isPending ?? true}
+              failed={rankQuery?.isError ?? false}
+              retry={() => {
+                void refreshSource(ranking)
+              }}
+            />
+            <Timeline
+              responses={quickResponses}
+              pending={quickSources.some(id => byId.get(id)?.isPending)}
+              failed={quickSources.some(id => byId.get(id)?.isError)}
+              retry={() => {
+                quickSources.forEach((id) => {
+                  void refreshSource(id)
+                })
+              }}
+            />
+          </aside>
+        </div>
+        <footer className="portal-footer">
+          <span>资讯来源于各平台公开信息 · 点击标题阅读原文</span>
+          <span>
+            京漫头条 ©
+            {new Date().getFullYear()}
+            {" "}
+            ·
+            <a href="https://github.com/newsnext/newsnow" target="_blank" rel="noopener noreferrer">基于 NewsNow</a>
+            {" "}
+            ·
+            <a href="https://github.com/newsnext/newsnow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>
+          </span>
+        </footer>
+      </div>
+      {dialog && (
+        <PortalDialog
+          kind={dialog}
+          close={() => setDialog(null)}
+          followed={isFocused}
+          toggleFollow={toggleFocus}
+          select={(id) => {
+            setPlatform(id)
+            setQuery("")
+            setDialog(null)
+            window.scrollTo({ top: 0, behavior: "smooth" })
+          }}
+        />
+      )}
+    </div>
+  )
+}
