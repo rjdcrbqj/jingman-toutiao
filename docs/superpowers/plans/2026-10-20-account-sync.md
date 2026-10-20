@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-20-account-sync-design.md`（已获用户批准）。
 
+**执行状态（2026-10-20）：** Task1–7及必要修复已逐项独立审查；隔离Cloudflare预览实际D1、两独立会话同步/隔离/退出、390px布局通过。最终13文件239测试、完整类型检查、全变更lint及Cloudflare构建通过；预览合成账号/会话已清空、新闻cache保留，浏览器测试状态恢复后游客重载正常。Task8文档与公共生成器尾逗号格式修复已实施；私密本地文件清理、Task8/全分支审查由控制者收尾。真实SMS/微信/Turnstile配置与真实登录、BFCache流程及生产启用尚未完成。实施历史和审查证据以执行账本为准，不把下方原计划复选框当作当前状态；交付见`docs/account-setup.md`、`docs/account-acceptance.md`。
+
 ## Global Constraints
 
 - 两种登录方式，验证后可绑定同一账号；不自动合并两个已有账号。
@@ -44,6 +46,8 @@
 
 ## Task 1：公共数据与数据库边界
 
+状态：已完成并通过独立审查，提交2336e6b；执行证据保存在本计划的SDD记录目录。
+
 **Files:** 新建`shared/account.ts`、`server/account/store.ts`、`migrations/0001_accounts.sql`、`test/account-store.test.ts`、`test/account-data.test.ts`。
 
 **Interfaces:**
@@ -60,6 +64,8 @@
 
 ## Task 2：配置、会话和同源保护
 
+状态：已完成并通过独立审查，提交140f03d；Task8已验证Cloudflare合成会话读取/退出与HttpOnly边界，真实登录Cookie发放仍待提供方配置。
+
 **Files:** 新建`server/account/{config,security,session}.ts`、`server/api/account/{config.get,session.get,logout.post}.ts`、`test/account-session.test.ts`；修改`server/middleware/auth.ts`、旧`server/api/{login,enable-login}.ts`、`server/api/oauth/github.ts`及`server/api/me/sync.ts`。
 
 **Interfaces:**
@@ -74,6 +80,8 @@
 - [ ] 验证上述测试及现有`test/portal.test.ts`通过，只提交本任务文件。
 
 ## Task 3：手机号验证码和发送限额
+
+状态：已完成并通过独立审查（含修复，至e24cc1e）；另增0002迁移以单独保存脱敏号码标签，已在预览跟踪应用。真实短信服务尚未配置。
 
 **Files:** 新建`server/account/providers/{tencent-sms,turnstile}.ts`、`server/account/phone.ts`、`server/api/account/phone/{send.post,verify.post}.ts`、`test/account-phone.test.ts`、`test/account-providers.test.ts`。
 
@@ -90,10 +98,11 @@
 
 ## Task 4：微信授权与身份绑定
 
-**Files:** 新建`server/account/providers/wechat.ts`、`server/account/wechat-flow.ts`、`server/api/account/wechat/{start.get,callback.get}.ts`、`test/account-wechat.test.ts`。
+**Files:** 新建`server/account/providers/wechat.ts`、`server/account/wechat-flow.ts`、`server/api/account/wechat/{start.post,callback.get}.ts`、`test/account-wechat.test.ts`。
 
 **Interfaces:**
 - `startWechat(event: H3Event, purpose: "login"|"bind"): Promise<string>`返回官方授权网址；只使用预设回调网址，随机state与浏览器nonce绑定，10分钟有效。
+- 发起接口使用`POST /api/account/wechat/start`，同源校验后接收`{purpose}`、返回`{url}`；前端再跳转官方授权地址，避免GET请求不带Origin导致合法请求失败。
 - `finishWechat(event: H3Event, code: string, state: string): Promise<string>`一次性校验state后换取OpenID，登录创建会话或绑定当前账号，再回到固定站点路径。
 - `exchangeWechatCode(code: string): Promise<{ openId: string, unionId?: string }>`在服务端处理微信错误响应，不依赖手机号或必须有UnionID。
 
@@ -104,11 +113,11 @@
 
 ## Task 5：偏好版本和阅读历史
 
-**Files:** 新建`server/api/account/{preferences,history}.ts`、`test/account-sync.test.ts`、`test/account-history.test.ts`；修改`shared/account.ts`、`server/account/store.ts`。
+**Files:** 新建`server/api/account/{preferences,history}.ts`、`test/account-sync.test.ts`、`test/account-history.test.ts`；修改`shared/account.ts`。`server/account/store.ts`已有任务1验证的SQL，复用即可，仅在实际缺少能力时修改。
 
 **Interfaces:**
 - `GET /api/account/preferences -> PreferencesSnapshot`；`PATCH`接收`{ version: number, patch: Partial<AccountPreferences> }`，原子版本不符返回409及最新快照。
-- `GET /api/account/history -> { items: ReadingEntry[], historyVersion: number }`；`POST`接收`ReadingInput`，服务端取时间，按网址更新、按requestId幂等并裁剪200条；`DELETE`接收`{ url?: string }`，省略url表示清空，更新并返回historyVersion。
+- `GET /api/account/history -> HistorySnapshot { entries: ReadingEntry[], historyVersion: number }`；`POST`接收`ReadingInput`，服务端取时间，按网址更新、按requestId幂等并裁剪200条；`POST /api/account/history/delete`接收`{ url?: string }`，省略url表示清空，更新并返回historyVersion。统一沿用任务1已建立的`entries`字段。新增`server/api/account/history/delete.post.ts`；旧DELETE明确405且不读取body。原因是锁定的Nitro Cloudflare适配器不转发DELETE请求体，真实预览已验证会挂起。
 - `mergePreferences(snapshot: PreferencesSnapshot, patch: Partial<AccountPreferences>): AccountPreferences`只应用明确改动。
 
 - [ ] 先写失败测试：两个账号不可互读；旧版本409；同时修改保留明确意图；201条裁成200；相同URL只保留最近；同requestId重试不改变时间；清空/单删后旧请求不会复活历史。
@@ -120,10 +129,13 @@
 
 **Files:** 新建`src/hooks/useAccount.tsx`、`src/account/client.ts`、`shared/account-client-state.ts`、`test/account-client-state.test.ts`；修改`src/hooks/{useSync,useLogin,useDark}.ts`、`src/atoms/primitiveMetadataAtom.ts`、`src/routes/__root.tsx`。
 
+必要兼容适配：`src/hooks/useRefetch.ts`移除旧登录刷新门禁，`src/components/column/card.tsx`删除读取/发送旧JWT头；不扩展旧布局。
+
 **Interfaces:**
 - `AccountProvider`统一生命周期；`useAccount()`返回`status`、`user`、`config`、`syncStatus`、`loginPhone`、`startWechat`、`logout`、`updatePreferences`、`recordReading`、`loadHistory`、`deleteHistory`。
 - 客户端状态区分`guest|loading|authenticated|error`；加载云端前禁止上传；每次身份切换增加generation并中止旧请求。
 - 游客关注和主题单独保留；新账号首次导入需显式选择；不把旧账号数据当作游客导入候选。
+- 关注切换的409重放保存本次明确新增/取消来源的意图，按修改前快照计算增删后应用到最新快照，保留另一设备无关的关注变化；主题/栏目只重放明确字段。
 
 - [ ] 先写失败测试：空设备不覆盖云端；明确游客导入；409刷新重放；网络错误保留待同步提示；退出期间迟到响应被丢弃；A退出后B无A的记录。
 - [ ] 运行`pnpm.cmd exec vitest run test/account-client-state.test.ts`确认失败。
@@ -148,6 +160,8 @@
 
 **Files:** 新建`docs/account-setup.md`、忽略真实值的配置示例；更新当前项目`task_plan.md`、`progress.md`、`findings.md`和evidence。
 
+必要范围补充：修复`scripts/source.ts`输出TypeScript数组缺尾逗号的格式问题，并重新生成`shared/updated-sources.ts`；保持来源ID、值和顺序不变。此修复避免构建后重复产生lint失败，不改来源逻辑、排序或日期算法。实际生成及两文件lint退出0；控制者最终全变更lint和Cloudflare构建也均退出0，日志为`../evidence/accounts-final-lint.log`、`accounts-final-build.log`。
+
 - [ ] 建立当前源码备份，迁移先本地验证；实际运行全部`test/account-*.test.ts`和现有3个针对性测试文件，记录通过数量。
 - [ ] 运行`pnpm.cmd run typecheck`、改动文件ESLint、`CF_PAGES=1 pnpm.cmd run build`，以真实退出码和输出判断。
 - [ ] 使用隔离的账号预览D1测试Cookie、授权边界和新闻接口，禁止在正式库造模拟用户；完成独立代码审查并处理重大问题。
@@ -159,4 +173,4 @@
 
 建议由当前助手在本会话逐项实施：共享接口较多，保持上下文有利于避免前后端不一致；末尾安排一次独立审查。
 另一选择是每项交给不同子代理实现并逐项独立审查，成本更高，隔离检查更多。
-此文待用户审阅并选择实施方式；在该确认之前不编写产品代码。
+用户已审阅通过，选择多子代理逐项实施与独立审查，并确认在当前功能分支先备份再开发。执行中的逐项状态与裁定以`.superpowers/sdd/2026-10-20-account-sync/progress.md`为准。

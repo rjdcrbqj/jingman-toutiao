@@ -1,0 +1,22 @@
+# 仅作清单。默认关闭；秘密值留空，不能直接用此文件启用服务。
+# 不把填入真实值的副本提交到 Git 或聊天。Cloudflare 按环境分别配置。
+ACCOUNT_ENABLED=false
+AUTH_BASE_URL=
+# 加密 Secret：本地安全生成高熵随机值，UTF-8 至少32字节。
+AUTH_SECRET=
+
+# 腾讯云：SECRET_ID/SECRET_KEY 使用加密 Secret。
+SMS_SECRET_ID=
+SMS_SECRET_KEY=
+SMS_SDK_APP_ID=
+SMS_SIGN_NAME=
+SMS_TEMPLATE_ID=
+SMS_REGION=ap-guangzhou
+
+# 微信网站应用：APP_SECRET 使用加密 Secret。
+WECHAT_APP_ID=
+WECHAT_APP_SECRET=
+
+# Turnstile：SECRET_KEY 使用加密 Secret；SITE_KEY 是可公开站点公钥。
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
