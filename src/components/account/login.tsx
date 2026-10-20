@@ -120,8 +120,7 @@ export function WechatLogin({ purpose }: { purpose: "login" | "bind" }) {
           setError("")
           void startWechat(purpose).catch(() => {
             setError("微信授权尚未开始，请稍后重试。")
-            setBusy(false)
-          })
+          }).finally(() => setBusy(false))
         }}
       >
         <span className="i-ph:wechat-logo" aria-hidden="true" />
