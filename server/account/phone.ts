@@ -197,6 +197,14 @@ export async function phoneRequestContext(event: H3Event, sessions: AccountSessi
   }
   // Pages 注入的 CF-Connecting-IP 为生产地址；不信任可自报的 X-Forwarded-For。
   const ip = getHeader(event, "cf-connecting-ip") || getRequestIP(event) || "unknown"
-  const accountId = binding || getCookie(event, ACCOUNT_SESSION_COOKIE) ? (await sessions.requireAccount(event)).id : undefined
+  let accountId: string | undefined
+  if (binding || getCookie(event, ACCOUNT_SESSION_COOKIE)) {
+    try {
+      accountId = (await sessions.requireAccount(event)).id
+    } catch (error) {
+      // 旧会话失效时允许重新登录；绑定仍由有效会话及挑战内的原账号约束。
+      if (binding || (error as { statusCode?: number }).statusCode !== 401) throw error
+    }
+  }
   return { browserToken: browserToken ?? "", ip, accountId }
 }

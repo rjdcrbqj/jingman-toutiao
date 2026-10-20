@@ -7,11 +7,11 @@ import type { EventHandler } from "h3"
 import type { PhoneAction } from "../server/account/providers/turnstile"
 import { AccountStore } from "../server/account/store"
 import { getAccountConfig } from "../server/account/config"
-import { hmacDigest } from "../server/account/security"
+import { hmacDigest, sha256 } from "../server/account/security"
 import { createPhoneService, normalizePhone } from "../server/account/phone"
 import { createPhoneSendHandler } from "../server/api/account/phone/send.post"
 import { createPhoneVerifyHandler } from "../server/api/account/phone/verify.post"
-import { createAccountSessionService } from "../server/account/session"
+import { ACCOUNT_SESSION_COOKIE, createAccountSessionService } from "../server/account/session"
 
 const origin = "https://news.example"
 const config = getAccountConfig({ ACCOUNT_ENABLED: "true", AUTH_BASE_URL: origin, AUTH_SECRET: "a-private-test-secret-with-32-characters", SMS_SECRET_ID: "id", SMS_SECRET_KEY: "key", SMS_SDK_APP_ID: "app", SMS_SIGN_NAME: "sign", SMS_TEMPLATE_ID: "template", TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" })
@@ -221,6 +221,68 @@ describe("phone OTP with real SQLite", () => {
 
 describe("phone HTTP boundaries", () => {
   const request = (handler: EventHandler, body: unknown, cookie?: string, requestOrigin = origin) => toWebHandler(createApp().use(handler))(new Request(`${origin}/api/account/phone`, { method: "POST", headers: { "content-type": "application/json", "origin": requestOrigin, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }))
+  it.each(["expired", "revoked"])("allows fresh login with an %s session cookie while requiring a valid matching binding session", async (state) => {
+    await store.createAccount("owner")
+    await store.createAccount("other")
+    const oldToken = "b".repeat(64)
+    const ownerToken = "c".repeat(64)
+    const otherToken = "d".repeat(64)
+    for (const [token, accountId] of [[oldToken, "owner"], [ownerToken, "owner"], [otherToken, "other"]]) {
+      await store.run("INSERT INTO account_sessions (token_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)", [await sha256(token), accountId, now - 1000, token === oldToken && state === "expired" ? now : now + 60_000])
+    }
+    if (state === "revoked") await store.run("DELETE FROM account_sessions WHERE token_hash = ?", [await sha256(oldToken)])
+    const oldCookie = `${ACCOUNT_SESSION_COOKIE}=${oldToken}`
+    const ownerCookie = `${ACCOUNT_SESSION_COOKIE}=${ownerToken}`
+    const otherCookie = `${ACCOUNT_SESSION_COOKIE}=${otherToken}`
+    const sessions = createAccountSessionService({ config: () => config, store: () => store, now: () => now })
+    const deps = { config: () => config, phone: service, sessions }
+    const sentLogin = await request(createPhoneSendHandler(deps), input, oldCookie)
+    expect(sentLogin.status).toBe(200)
+    const browserCookie = sentLogin.headers.get("set-cookie")!.split(";")[0]
+    const { challengeId } = await sentLogin.json() as { challengeId: string }
+    const verifiedLogin = await request(createPhoneVerifyHandler(deps), { challengeId, code: sent[0].code }, `${oldCookie}; ${browserCookie}`)
+    expect(verifiedLogin.status).toBe(200)
+    expect(verifiedLogin.headers.get("set-cookie")).toContain(`${ACCOUNT_SESSION_COOKIE}=`)
+    expect(verifiedLogin.headers.get("cache-control")).toBe("no-store")
+
+    const bindInput = { ...input, phone: "13900139000", purpose: "bind" }
+    expect((await request(createPhoneSendHandler(deps), bindInput, `${oldCookie}; ${browserCookie}`)).status).toBe(401)
+    const sentBind = await request(createPhoneSendHandler(deps), bindInput, `${ownerCookie}; ${browserCookie}`)
+    expect(sentBind.status).toBe(200)
+    const bindChallenge = await sentBind.json() as { challengeId: string }
+    const bindVerification = { challengeId: bindChallenge.challengeId, code: sent[1].code }
+    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${oldCookie}; ${browserCookie}`)).status).toBe(401)
+    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${otherCookie}; ${browserCookie}`)).status).toBe(403)
+    expect((await request(createPhoneVerifyHandler(deps), bindVerification, `${ownerCookie}; ${browserCookie}`)).status).toBe(200)
+    const phoneHash = await hmacDigest(config.secret, "phone:+8613900139000")
+    expect(await store.get("SELECT account_id FROM account_identities WHERE identifier = ?", [phoneHash])).toEqual({ account_id: "owner" })
+  })
+  it.each(["database", "config"])("propagates non401 %s errors from optional session lookup on both login endpoints", async (failure) => {
+    const sentLogin = await service.sendPhoneChallenge(input, context)
+    const sessions = createAccountSessionService({ config: () => failure === "config" ? { ...config, enabled: false } : config, store: () => store, now: () => now })
+    if (failure === "database") await db.exec("DROP TABLE account_sessions")
+    const deps = { config: () => config, phone: service, sessions }
+    const cookie = `${ACCOUNT_SESSION_COOKIE}=${"b".repeat(64)}; __Host-jingman_phone_browser=${context.browserToken}`
+    const expectedStatus = failure === "database" ? 500 : 503
+    expect((await request(createPhoneSendHandler(deps), { ...input, phone: "13900139000" }, cookie)).status).toBe(expectedStatus)
+    expect((await request(createPhoneVerifyHandler(deps), { challengeId: sentLogin.challengeId, code: sent[0].code }, cookie)).status).toBe(expectedStatus)
+    expect(sent).toHaveLength(1)
+    expect((await store.get("SELECT consumed_at FROM login_challenges WHERE id = ?", [sentLogin.challengeId]))?.consumed_at).toBeNull()
+  })
+  it.each(["expired", "revoked"])("verifies an actual login challenge despite an %s session cookie", async (state) => {
+    await store.createAccount("old-owner")
+    const token = "b".repeat(64)
+    await store.run("INSERT INTO account_sessions (token_hash, account_id, created_at, expires_at) VALUES (?, ?, ?, ?)", [await sha256(token), "old-owner", now - 1000, state === "expired" ? now : now + 60_000])
+    if (state === "revoked") await store.run("DELETE FROM account_sessions WHERE token_hash = ?", [await sha256(token)])
+    const challenge = await service.sendPhoneChallenge(input, context)
+    const sessions = createAccountSessionService({ config: () => config, store: () => store, now: () => now })
+    const deps = { config: () => config, phone: service, sessions }
+    const cookie = `${ACCOUNT_SESSION_COOKIE}=${token}; __Host-jingman_phone_browser=${context.browserToken}`
+    const response = await request(createPhoneVerifyHandler(deps), { challengeId: challenge.challengeId, code: sent[0].code }, cookie)
+    expect(response.status).toBe(200)
+    expect(response.headers.get("set-cookie")).toContain(`${ACCOUNT_SESSION_COOKIE}=`)
+    expect((await store.get("SELECT consumed_at FROM login_challenges WHERE id = ?", [challenge.challengeId]))?.consumed_at).toBe(now)
+  })
   it("sets a secure browser cookie, issues session only after OTP and rejects cross-origin/accountId input", async () => {
     const sessions = createAccountSessionService({ config: () => config, store: () => store, now: () => now })
     const handlers = { config: () => config, phone: service, sessions }
