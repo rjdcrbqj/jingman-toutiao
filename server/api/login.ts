@@ -1,5 +1,7 @@
-import process from "node:process"
+import { createError, defineEventHandler } from "h3"
+import { accountNoStore } from "../account/security"
 
-export default defineEventHandler(async (event) => {
-  sendRedirect(event, `https://github.com/login/oauth/authorize?client_id=${process.env.G_CLIENT_ID}`)
+export default defineEventHandler((event) => {
+  accountNoStore(event)
+  throw createError({ statusCode: 410, message: "旧登录入口已停用" })
 })

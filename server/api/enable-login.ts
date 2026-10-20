@@ -1,8 +1,7 @@
-import process from "node:process"
+import { defineEventHandler } from "h3"
+import { accountNoStore } from "../account/security"
 
-export default defineEventHandler(async () => {
-  return {
-    enable: true,
-    url: `https://github.com/login/oauth/authorize?client_id=${process.env.G_CLIENT_ID}`,
-  }
+export default defineEventHandler((event) => {
+  accountNoStore(event)
+  return { enable: false }
 })
