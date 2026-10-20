@@ -2,8 +2,10 @@ import type { SourceID, SourceResponse } from "@shared/types"
 import { sources } from "@shared/sources"
 import { Link } from "@tanstack/react-router"
 import { mergeNews, timeLabel } from "@shared/portal"
+import { useAccount } from "~/hooks/useAccount"
 
 export function Ranking({ id, setId, response, pending, failed, retry }: { id: SourceID, setId: (id: SourceID) => void, response?: SourceResponse, pending: boolean, failed: boolean, retry: () => void }) {
+  const { recordReading } = useAccount()
   const tabs = [["baidu", "百度"], ["weibo", "微博"], ["bilibili-hot-search", "B站"]] as const
   const rows = response ? mergeNews([response]).slice(0, 6) : []
   return (
@@ -18,7 +20,17 @@ export function Ranking({ id, setId, response, pending, failed, retry }: { id: S
               {rows.map((entry, index) => (
                 <li key={entry.key}>
                   <span className={index < 3 ? "leading-rank" : ""}>{index + 1}</span>
-                  <a href={entry.item.url} target="_blank" rel="noopener noreferrer">{entry.item.title}</a>
+                  <a
+                    href={entry.item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })}
+                    onAuxClick={(event) => {
+                      if (event.button === 1) void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })
+                    }}
+                  >
+                    {entry.item.title}
+                  </a>
                 </li>
               ))}
             </ol>
@@ -45,6 +57,7 @@ export function Ranking({ id, setId, response, pending, failed, retry }: { id: S
 }
 
 export function Timeline({ responses, pending, failed, retry }: { responses: SourceResponse[], pending: boolean, failed: boolean, retry: () => void }) {
+  const { recordReading } = useAccount()
   const rows = mergeNews(responses, { sortByTime: true }).slice(0, 5)
   return (
     <section className="portal-panel timeline-panel" aria-labelledby="timeline-title">
@@ -66,7 +79,17 @@ export function Timeline({ responses, pending, failed, retry }: { responses: Sou
                     {!entry.item.pubDate && <small>更新</small>}
                   </time>
                   <div>
-                    <a href={entry.item.url} target="_blank" rel="noopener noreferrer">{entry.item.title}</a>
+                    <a
+                      href={entry.item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })}
+                      onAuxClick={(event) => {
+                        if (event.button === 1) void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })
+                      }}
+                    >
+                      {entry.item.title}
+                    </a>
                     <span className="timeline-source">{sources[entry.sourceId]?.name}</span>
                   </div>
                 </li>

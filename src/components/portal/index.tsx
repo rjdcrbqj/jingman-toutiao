@@ -11,6 +11,7 @@ import { PortalDialog } from "./dialog"
 import { useDark } from "~/hooks/useDark"
 import { useFocus } from "~/hooks/useFocus"
 import { focusSourcesAtom } from "~/atoms"
+import { AccountButton, AccountDialog, AccountStatus } from "~/components/account"
 import "./portal.css"
 
 const navigation = [
@@ -115,8 +116,10 @@ export function Portal({ column }: { column: ColumnID }) {
               <span>{refreshing ? "更新中" : "刷新"}</span>
             </button>
             <button type="button" className="icon-button theme-toggle" onClick={toggleDark} aria-label={isDark ? "切换浅色模式" : "切换深色模式"} title={isDark ? "切换浅色模式" : "切换深色模式"}><span aria-hidden="true" className={isDark ? "i-ph:sun" : "i-ph:moon"} /></button>
+            <AccountButton />
           </div>
         </header>
+        <AccountStatus />
 
         <div className="platform-bar" aria-label="平台筛选">
           <button type="button" className={platform === "all" ? "active" : ""} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
@@ -235,6 +238,7 @@ export function Portal({ column }: { column: ColumnID }) {
           </span>
         </footer>
       </div>
+      <AccountDialog />
       {dialog && (
         <PortalDialog
           kind={dialog}

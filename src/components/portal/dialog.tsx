@@ -2,6 +2,7 @@ import type { SourceID } from "@shared/types"
 import { useEffect, useRef, useState } from "react"
 import { sources } from "@shared/sources"
 import { SourceIcon } from "./feed"
+import { AccountPrivacy } from "~/components/account"
 
 export function PortalDialog({ kind, close, followed, toggleFollow, select }: { kind: "sources" | "about", close: () => void, followed: (id: SourceID) => boolean, toggleFollow: (id: SourceID) => void, select: (id: SourceID) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -30,7 +31,8 @@ export function PortalDialog({ kind, close, followed, toggleFollow, select }: { 
               <div className="about-copy">
                 <p className="about-tagline">看见正在发生的事</p>
                 <p>京漫头条汇集各平台的热门资讯与实时动态，为你提供清晰、便捷的阅读入口。点击资讯标题，即可前往原平台阅读完整内容。</p>
-                <p>资讯的标题、排名与更新时间由各信息来源提供，可能存在延迟；暂时无法更新的来源会显示状态。关注记录保存在当前浏览器。</p>
+                <p>资讯的标题、排名与更新时间由各信息来源提供，可能存在延迟；暂时无法更新的来源会显示状态。</p>
+                <AccountPrivacy />
                 <p>
                   基于
                   <a href="https://github.com/newsnext/newsnow" target="_blank" rel="noopener noreferrer">NewsNow 开源项目</a>

@@ -1,0 +1,47 @@
+.account-entry { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border: 1px solid var(--portal-line); padding: 9px 12px; border-radius: 9px; color: var(--portal-text); background: var(--portal-panel); font-size: 12px; }
+.account-entry > span:first-child { width: 19px; height: 19px; }
+.account-entry:hover { border-color: var(--portal-accent); color: var(--portal-accent); }
+.account-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: -6px 0 14px; font-size: 11px; color: var(--portal-muted); }
+.account-status-warning { color: var(--portal-accent); }
+.account-status button, .account-error button { color: var(--portal-accent); text-decoration: underline; text-underline-offset: 3px; }
+.account-dialog { width: 540px; overflow-x: hidden; }
+.account-dialog button:disabled { opacity: .45; cursor: default; }
+.account-dialog input, .account-dialog select { box-sizing: border-box; min-width: 0; color: var(--portal-text); background: var(--portal-input); border: 1px solid var(--portal-line); border-radius: 8px; padding: 10px 12px; font: inherit; }
+.account-dialog select:focus-visible { outline: 2px solid var(--portal-accent); outline-offset: 3px; }
+.account-form { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.account-form > label { font-size: 12px; color: var(--portal-muted); }
+.account-phone-field { display: flex; align-items: center; gap: 10px; }
+.account-phone-field > span { padding: 10px; border-right: 1px solid var(--portal-line); color: var(--portal-muted); }
+.account-phone-field input { flex: 1; width: 100%; }
+.account-form .primary-button { margin-top: 4px; }
+.account-secondary, .account-danger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 13px; border: 1px solid var(--portal-line); border-radius: 8px; color: var(--portal-text); font-size: 12px; line-height: 1.5; }
+.account-secondary:hover, .account-danger:hover { background: var(--portal-hover); }
+.account-danger { color: var(--portal-accent); }
+.account-wechat { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--portal-line); }
+.account-wechat > button { width: 100%; }
+.account-wechat > button > span { width: 20px; height: 20px; }
+.account-muted { color: var(--portal-muted); font-size: 12px; line-height: 1.8; margin-top: 10px; }
+.account-error { color: var(--portal-accent); font-size: 12px; line-height: 1.8; margin-top: 10px; }
+.account-privacy { border-top: 1px solid var(--portal-line); padding-top: 16px; margin-top: 23px; color: var(--portal-muted); font-size: 11px; line-height: 1.9; }
+.account-identities { margin: 18px 0; display: grid; gap: 10px; }
+.account-identities > div { display: flex; justify-content: space-between; gap: 12px; }
+.account-identities dt { color: var(--portal-muted); font-size: 12px; }
+.account-identities dd { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
+.account-section { border-top: 1px solid var(--portal-line); padding-top: 18px; margin-top: 18px; }
+.account-section h3 { font-size: 14px; margin: 0 0 14px; }
+.account-theme { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 12px; }
+.account-theme select { min-width: 140px; }
+.account-focus-summary { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; margin-top: 10px; }
+.account-focus-summary span { padding: 4px 8px; background: var(--portal-hover); color: var(--portal-muted); font-size: 11px; border-radius: 5px; }
+.account-import, .account-confirm { border: 1px solid var(--portal-line); background: var(--portal-accent-soft); padding: 12px; border-radius: 8px; margin-top: 16px; font-size: 12px; }
+.account-import p { margin-bottom: 10px; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.account-history-list { padding: 0; margin-top: 18px; list-style: none; }
+.account-history-list li { display: flex; align-items: flex-start; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--portal-line); }
+.account-history-list li > div { min-width: 0; flex: 1; }
+.account-history-list a { color: var(--portal-text); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.account-history-list p { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--portal-muted); font-size: 10px; margin-top: 5px; }
+.account-history-list .account-danger { flex-shrink: 0; padding: 4px 8px; font-size: 11px; }
+.account-empty { text-align: center; padding: 32px 10px; color: var(--portal-muted); font-size: 13px; }
+.account-verification { min-width: 0; width: 100%; }
+@media (max-width: 760px) { .header-actions { flex-wrap: wrap; } .portal-search { min-width: 145px; } .account-entry { padding: 8px 9px; border-radius: 8px; } .account-entry > span:first-child { width: 17px; height: 17px; } .account-status { font-size: 10px; } .account-dialog { max-width: calc(100vw - 24px); max-height: 88dvh; } .account-dialog .dialog-body { padding: 16px; } .account-form input { font-size: 16px; } }

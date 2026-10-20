@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { sources } from "@shared/sources"
 import { articleImage, articleSummary, timeLabel } from "@shared/portal"
 import type { FeedEntry } from "@shared/portal"
+import { useAccount } from "~/hooks/useAccount"
 
 export function SourceIcon({ id, className = "" }: { id: SourceID, className?: string }) {
   return (
@@ -52,13 +53,26 @@ function NewsThumbnail({ entry }: { entry: FeedEntry }) {
 }
 
 export function NewsRow({ entry, index, followed, onFollow }: { entry: FeedEntry, index: number, followed: boolean, onFollow: () => void }) {
+  const { recordReading } = useAccount()
+  const record = () => {
+    void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })
+  }
   const source = sources[entry.sourceId]
   const summary = articleSummary(entry.item)
   const published = timeLabel(entry.item.pubDate)
   return (
     <article className="news-row">
       <span className={`news-number ${index < 3 ? "leading-rank" : ""}`}>{String(index + 1).padStart(2, "0")}</span>
-      <a className="news-link" href={entry.item.url} target="_blank" rel="noopener noreferrer">
+      <a
+        className="news-link"
+        href={entry.item.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={record}
+        onAuxClick={(event) => {
+          if (event.button === 1) record()
+        }}
+      >
         <NewsThumbnail entry={entry} />
         <div className="news-copy">
           <div className="news-source">
