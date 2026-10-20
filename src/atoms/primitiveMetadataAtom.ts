@@ -3,7 +3,6 @@ import { fixedColumnIds, metadata } from "@shared/metadata"
 import { sources } from "@shared/sources"
 import { typeSafeObjectEntries, typeSafeObjectFromEntries } from "@shared/type.util"
 import { atom } from "jotai"
-import { readGuestPreferences } from "@shared/account-client-state"
 import type { Update } from "./types"
 
 const initialMetadata = typeSafeObjectFromEntries(typeSafeObjectEntries(metadata)
@@ -22,8 +21,12 @@ export function preprocessMetadata(target: PrimitiveMetadata): PrimitiveMetadata
 
 // Display state only. The account lifecycle decides whether an explicit edit belongs
 // to guest storage or to the current cloud account; cloud values never reach storage.
-const baseAtom = atom<PrimitiveMetadata>({ updatedTime: 0, data: { ...initialMetadata, focus: readGuestPreferences(localStorage).focus }, action: "init" })
-export const primitiveMetadataAtom = atom(get => get(baseAtom), (get, set, update: Update<PrimitiveMetadata>) => {
+// Provider owns guest reads; useSync hydrates this empty display after startup.
+const baseAtom = atom<PrimitiveMetadata>({ updatedTime: 0, data: { ...initialMetadata, focus: [] }, action: "init" })
+const primitiveMetadataAtom = atom(get => get(baseAtom), (get, set, update: Update<PrimitiveMetadata>) => {
   const next = typeof update === "function" ? update(get(baseAtom)) : update
   set(baseAtom, preprocessMetadata(next))
 })
+
+// Export separately so the auto-import scanner does not register writer parameters.
+export { primitiveMetadataAtom }
