@@ -1,19 +1,19 @@
 # 京漫头条账号服务配置与上线交接
 
-更新：2026-10-20。**最终审查发现的 F1/F2/F3 已完成本地修复与 283 项回归；新修复的范围复审、Cloudflare 构建和实际预览仍待控制者验收。正式登录待平台配置，尚未发布账号功能到生产。** 本文的已完成证据和待验收条件见[验收记录](account-acceptance.md)。
+更新：2026-10-20。**Task1–8、最终审查及F1/F2/F3/B1修复复审已闭合；15文件286测试、类型检查、变更lint、Cloudflare构建及相应实际预览验收通过，测试数据/私密文件已清理。正式登录待平台配置，尚未发布账号功能到生产。** 本文的已完成证据和待验收条件见[验收记录](account-acceptance.md)。
 
 ## 当前环境与开关
 
 | 环境 | 网址/数据库 | 当前边界 |
 | --- | --- | --- |
 | 生产 | https://newsnow-zhangxiao.pages.dev/ ；D1 `newsnow-zhangxiao-db`，`5ee5b754-d0e0-4ad8-8916-a7e33a35d37b` | 保留已上线 `25624a6e`，生产配置 `ACCOUNT_ENABLED=false`；未迁移正式账号表，未写入模拟用户 |
-| 账号预览 A | https://accounts-preview.newsnow-zhangxiao.pages.dev/ ，部署 `c17f5c9d` | 独立预览 D1；真实登录方式未配置，对公众隐藏登录入口 |
-| 独立会话预览 B | https://accounts-device-b.newsnow-zhangxiao.pages.dev/ ，部署 `a274d04a` | 与 A 共用预览 D1 和预览加密密钥，每次部署使用自身的 `AUTH_BASE_URL` |
+| 账号预览 A | https://accounts-preview.newsnow-zhangxiao.pages.dev/ ，部署 `c1a2fa67` | 独立预览 D1；真实登录方式未配置，对公众隐藏登录入口 |
+| 独立会话预览 B | https://accounts-device-b.newsnow-zhangxiao.pages.dev/ ，部署 `50c3c031` | 与 A 共用预览 D1 和预览加密密钥，每次部署使用自身的 `AUTH_BASE_URL` |
 | 预览 D1 | `jingman-accounts-preview`，`79f203ee-910d-49d9-a837-98e0610a86f9` | 仅用于隔离验证；测试身份和会话是合成数据，不是实际手机号/微信登录 |
 
 所有 D1 环境的绑定名均为 `NEWSNOW_DB`。生产和预览必须绑定各自数据库，不能仅凭名字相近选择目标。Cloudflare Pages 的 Preview 和 Production 配置也必须分别检查。
 
-上一轮验收清理时，预览合成账号/会话均为0，新闻cache为26条；这是历史清理证据。新修复的预览测试身份、部署及最终清理由控制者单独管理，不能据旧记录推断当前预览数据状态。
+最终预览库清理后账号0、会话0、新闻cache26条；本地私密测试值已删除，Cloudflare加密预览Secret作为配置保留。三个测试标签已移除界面替身、观察器及调试覆盖，正常游客重载为401、入口隐藏、资讯正常。本地wrangler配置已恢复A，生产只读复核仍为`25624a6e`。
 
 ## 个人请求身份前置条件
 
@@ -23,7 +23,7 @@
 
 客户端收到412会丢弃旧账号队列/显示并重新确认会话，不把旧操作重试到新账号。`BroadcastChannel("jingman-account-identity")` 仅发送固定字符串 `identity-changed`；focus、pageshow、visibilitychange(visible)也重新确认。广播只是刷新提示，丢失时仍由每次请求的服务端断言保护。旧绑定表单的回调须符合原渲染代次；账号切换后不复用输入。游客/账号切换会重新恢复栏目，明确深链接及登录期间主动导航优先。
 
-同账号两个独立Cookie会话与同源多个共享Cookie标签必须分别验收；上一轮不同主机的两会话证据不能代替同源旧标签验证。手机号浏览器Cookie在新发码时续期30分钟，复用合法随机值，保证已有未过期挑战仍可验证。
+同账号两个独立Cookie会话与同源多个共享Cookie标签已分别完成对应预览验收；实际Cloudflare共享Cookie矩阵为8类身份不符412、微信未配置503，配置下全部九类身份保护另有真实H3/SQLite回归，详见验收记录。手机号浏览器Cookie在新发码时续期30分钟，复用合法随机值，保证已有未过期挑战仍可验证。同owner重新确认时表单保留但隐藏/禁用；B1真实DOM验收使用界面替身，未真实发送或绑定。
 
 ## 配置清单
 

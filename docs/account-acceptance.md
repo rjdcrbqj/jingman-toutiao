@@ -1,20 +1,32 @@
 # 账号服务验收记录
 
-更新：2026-10-20。**已核实：最终审查 F1/F2/F3 的本地修复与14文件283测试、完整类型检查和本轮变更lint。待完成：本修复范围复审、新Cloudflare构建与实际同源共享Cookie预览、真实提供方和生产启用。** 上轮代码检查点和预览证据仍是历史场景的有效记录，不能替代新修复验收。[配置与操作交接](account-setup.md)列明接口约定及下一步。完整修复记录见 `.superpowers/sdd/2026-10-20-account-sync/final-fix-report.md`。
+更新：2026-10-20，最终产品代码 `db17175`。**已核实：Task1–8、全功能最终审查、F1/F2/F3范围复审及B1最小纠正复审均已闭合；15文件286测试、类型检查、变更lint、Cloudflare构建及相应预览验收通过，测试数据和私密文件已清理。正式登录仍待平台配置。** [配置与操作交接](account-setup.md)列明接口约定及下一步。实施账本、15项裁定、逐项报告和完整审查报告的长期归档为[账号实施审查记录_2026-10-20.zip](../../evidence/账号实施审查记录_2026-10-20.zip)；白名单归档已创建，控制者将纳入最终状态记录后删除临时工作目录，不要求该临时目录长期存在。
 
-## B1最小纠正（后续范围复审待完成）
+## 最终修复与实际验收
 
-F1/F2/F3范围复审判定原项已解决，但发现同账号页面恢复会卸载绑定表单的B1。现已仅修正AccountDialog：同owner重确认时保留子树/稳定key，loading或error期间隐藏且禁用个人内容；换owner、退出或关闭时销毁。实际AccountDialog React服务端渲染路径与真实controller的3项定向回归从2失败/1通过转为3通过，完整类型检查与两文件lint退出0；没有重跑此前283项或CF构建。SSR证明子树连续性/属性和控制器边界，不代表浏览器中phone/code/challenge/倒计时状态已实测保留。该真实UI验收、新构建及仅B1差异复审仍由控制者完成。日志为`../evidence/accounts-B1-{red,green,typecheck,lint}.log`，报告为SDD目录的`B1-fix-report.md`。
+F1：账号专属请求先认证Cookie，再校验 `X-Account-Identity`，缺失/不符返回412，与版本409分开；旧账号意图不得重放到新账号。真实H3/SQLite、客户端传输及原生BroadcastChannel/EventTarget回归覆盖配置下九类入口、通知正常/丢失/延迟、发现会话后Cookie切换、旧绑定回调和同账号独立会话。提供方边界使用内存适配器，不调用真实服务。
 
-## 本次合并修复波次
+实际Cloudflare的旧A界面/Cookie已为B矩阵中，**8类请求返回412**、无快照且no-store；微信发起因真实方式未配置返回**503**，B偏好/历史/会话均未变化。原始矩阵 `allIdentityRejected=false` 正是因为微信这一503，不是九类都返回412；配置可用时的微信身份保护由真实H3/SQLite回归证明。
 
-F1：每个账号专属请求先认证Cookie，再校验 `X-Account-Identity`，缺失/不符为412；与版本409分开，旧账号意图不得重放到新账号。真实H3/SQLite、真实客户端传输及原生BroadcastChannel/EventTarget覆盖所有九类入口、通知正常/丢失/延迟、session发现与个人读取间Cookie切换、旧绑定回调、同账号独立会话及有效绑定。外部短信/Turnstile/微信边界为内存适配器，未调用真实提供方。
+F2：栏目按确认身份重新恢复；React实际预览已确认游客根路径→B的tech/浅色、旧A的finance→B的tech，以及已登录后显式finance深链接保持优先。F3：新发码续期浏览器Cookie30分钟并保留合法随机值；时间边界回归证明重叠有效挑战仍可验证，不代表真实短信已发送。
 
-F2：实际控制器订阅驱动useSync所用的栏目生命周期入口，覆盖游客首页→A.finance→退出→B.tech、显式深链接、登录期间导航和普通刷新不反复跳转。React实际绘制/路由接线仍待新预览，未把该测试称作浏览器验收。
+B1：同owner重确认保留AccountDialog子树/稳定key，loading或error期间隐藏且禁用个人内容，换owner、退出或关闭时销毁。定向React服务端渲染回归从2失败/1通过转为3通过；仅B1差异复审结论为ADDRESSED，无新增Critical/Important。另用**真实浏览器React DOM、仅界面替身（UI-only mock）**验证状态保留：替身覆盖公开配置、会话身份展示、Turnstile和短信挑战响应，未真实发短信、调用Turnstile或绑定。
 
-F3：模拟时间推进至原Cookie到期附近，新挑战续期但保持浏览器随机值，原30分钟期限之后仍可完成两个重叠且有效的挑战。F4三项npm环境告警继续作为非阻塞机器维护，不改全局配置。
+真实DOM验收中，重确认前/中/后手机号输入框为同一节点，phone/code/challenge和倒计时保留，隐藏期间有hidden/inert，短信替身发送次数一直为1；真实鼠标提交保留的原challenge/code及身份头，返回预期mock400。确认失败的有效注入证据有failureCount=1、旧表单隐藏/inert且验证码保留；解除失败后重试恢复同一节点且不重发。确认owner变化则旧节点断开、表单和弹窗销毁。早期未能影响请求的harness probes不作为成功证据。
 
-本次本地原始日志：[283项测试](../../evidence/accounts-final-wave-tests.log)、[完整类型检查](../../evidence/accounts-final-wave-typecheck.log)、[本轮变更lint](../../evidence/accounts-final-wave-lint.log)，三者退出0。旧239项日志和构建列于下表，仅代表修复前代码。新构建、实际共享Cookie两存活标签、栏目/旧绑定界面及范围复审由控制者补充，当前未认定通过。
+| 最终验收 | 结论 | 原始证据 |
+| --- | --- | --- |
+| 测试/类型/lint/构建 | 15文件286测试；B1完整类型检查、变更lint及最终Cloudflare构建均退出0 | [286项测试](../../evidence/accounts-final-B1-tests.log)、[类型检查](../../evidence/accounts-B1-typecheck.log)、[lint](../../evidence/accounts-B1-lint.log)、[构建](../../evidence/accounts-final-B1-build.log) |
+| 共享Cookie旧界面保护 | 8类412、微信未配置503；B数据与会话保持 | [原始九类矩阵](../../evidence/accounts-shared-cookie-nine-routes.json)、[旧界面重新确认B](../../evidence/accounts-shared-cookie-old-ui-reconfirmed-B.json) |
+| 正确身份数据通路 | A的6次调用均200/no-store，历史新增/清空成功、generation增加1 | [有效身份实测](../../evidence/accounts-final-valid-identity-data.json) |
+| 栏目恢复/导航优先级 | 游客根路径恢复B.tech；A.finance切换B.tech；认证后直接finance保留 | [游客登录栏目](../../evidence/accounts-final-wave-guest-login-column-confirmed.json)、[切换B](../../evidence/accounts-shared-cookie-old-ui-reconfirmed-B.json)、[明确深链接](../../evidence/accounts-final-deeplink-confirmed.json) |
+| B1界面替身状态保留 | 同节点、输入/挑战/倒计时保留，隐藏禁用，一次发送，原挑战提交mock400 | [重确认前](../../evidence/accounts-B1-ui-before-focus.json)、[期间](../../evidence/accounts-B1-ui-during-focus.json)、[之后](../../evidence/accounts-B1-ui-after-focus.json)、[提交原挑战](../../evidence/accounts-B1-ui-submit-retained-challenge.json) |
+| B1失败/重试/换账号 | 失败隐藏且保留输入，重试原节点恢复，owner变化销毁 | [有效失败证据](../../evidence/accounts-B1-ui-failed-reconfirm-verified.json)、[重试](../../evidence/accounts-B1-ui-retry-finished.json)、[换账号销毁](../../evidence/accounts-B1-ui-account-change-destroys-form.json) |
+| 最终真实账号窗截图 | 实际预览中脱敏合成账号A，已查看；此图未使用UI替身 | [桌面账号窗](../../evidence/accounts-final-profile-desktop.png) |
+| 最终清理 | 账号0/会话0/cache26；两枚新fixture令牌扫描404份文件无匹配并已删除 | [库清理](../../evidence/accounts-final-B1-cleanup-verified.json)、[令牌扫描](../../evidence/accounts-final-token-scan.json)、[此前私密值清理](../../evidence/accounts-private-cleanup.json) |
+| 三标签正常游客重载 | 清理UI替身/观察器/Cookie/调试覆盖后，最新Cv7脚本、会话401、methods false、入口隐藏且资讯正常 | [A](../../evidence/accounts-final-normal-guest-A.json)、[A2](../../evidence/accounts-final-normal-guest-A2.json)、[B](../../evidence/accounts-final-normal-guest-B.json) |
+
+最终预览A为`c1a2fa67`、B为`50c3c031`；本地wrangler配置恢复A，生产只读复核仍为`25624a6e`，正式D1未改动。F4三项npm环境告警保留为非阻塞机器维护，不修改全局配置；实际构建成功，不把该告警写成运行时缺陷。
 
 ## 修复前验证证据
 
@@ -35,7 +47,7 @@ F3：模拟时间推进至原Cookie到期附近，新挑战续期但保持浏览
 | 预览数据清理 | 验收后专用预览库账号0、会话0，新闻cache仍26条 | [清理后只读核验](../../evidence/accounts-preview-cleanup-verified.json) |
 | 浏览器清理 | A/B清除测试Cookie、恢复缓存/Service Worker/焦点/视口设置、移除A观察器；正常重载后会话401、methods均false、入口隐藏且资讯正常 | [游客A](../../evidence/accounts-preview-clean-guest-A.json)、[游客B](../../evidence/accounts-preview-clean-guest-B.json) |
 
-上一轮预览合成账号和会话已清除；本次新修复的预览fixture和最终清理由控制者管理，结论以新的验收账本为准。私密本地文件的清理亦以控制者记录为准；本记录未将待收尾事项标成通过。此前全变更 lint 仅发现构建生成的 `shared/updated-sources.ts` 缺少尾逗号；Task8最小修复公共生成器并重新生成，保留 `amz123`、`nowcoder` 的值与顺序。实际运行 `pnpm.cmd exec tsx ./scripts/source.ts` 和 `pnpm.cmd exec eslint scripts/source.ts shared/updated-sources.ts` 均退出0；未重复运行239项测试。控制者在修复后完成最终全变更lint和Cloudflare构建，均退出0。
+上表为修复前相应场景的历史证据，最终回归、构建和清理以本文前一表为准。此前构建生成的 `shared/updated-sources.ts` 缺少尾逗号，Task8已最小修复公共生成器并实际生成/检查通过，保留 `amz123`、`nowcoder` 的值与顺序。
 
 ## 已批准的实现裁定
 
@@ -48,4 +60,4 @@ F3：模拟时间推进至原Cookie到期附近，新挑战续期但保持浏览
 
 **证据不足，仍待运营者配置：** 腾讯云真实短信签名/模板/额度/SDK ID/密钥、微信审核通过的网站应用/登录权限/最终批准域名/凭据、Turnstile站点与密钥。申请入口、配置位置、受控验证和回退步骤见[配置指南](account-setup.md)。不要求在聊天粘贴秘密值，不承诺审核周期或费用。
 
-合成会话证明的是现有Cookie读取、退出、同源边界、D1及UI同步；**尚未证明真实短信/微信登录、实际登录回调的Cookie发放、真实Turnstile验证及微信返回/前进缓存流程。** 提供方仅在测试中模拟，不能据此宣称正式登录可用。真实两种登录与绑定、真实两设备复核、生产导出备份与跟踪迁移、本次修复范围复审均须通过，才公开启用生产入口。当前未发布账号功能到生产，生产D1未改动。
+合成会话证明的是现有Cookie读取、退出、同源边界、D1及UI同步；**尚未证明真实短信/微信登录、实际登录回调的Cookie发放、真实Turnstile验证及微信返回/前进缓存流程。** 提供方仅在测试中模拟，不能据此宣称正式登录可用。真实两种登录与绑定、真实两设备复核、生产导出备份与跟踪迁移及受控生产验收仍须通过，才公开启用生产入口。当前未发布账号功能到生产，生产D1未改动；分支按用户要求保留，未push、merge或创建PR。
