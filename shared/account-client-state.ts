@@ -97,6 +97,7 @@ export class AccountClientController {
   private historyEpoch = 0
   private historySequence = 0
   private appliedHistorySequence = 0
+  private historyDeletion = Promise.resolve(false)
   private logoutPending = false
 
   constructor(private readonly options: ClientOptions) {
@@ -121,6 +122,7 @@ export class AccountClientController {
     this.abort.abort()
     this.abort = new AbortController()
     this.flushing = undefined
+    this.historyDeletion = Promise.resolve(false)
     this.historyEpoch++
     this.publish({ generation: this.state.generation + 1 })
     return this.state.generation
@@ -372,9 +374,9 @@ export class AccountClientController {
     }
   }
 
-  private acceptHistory(history: HistorySnapshot, generation: number, epoch: number, sequence: number) {
+  private acceptHistory(history: HistorySnapshot, generation: number, epoch: number, sequence: number, authoritative = false) {
     if (!this.current(generation) || epoch !== this.historyEpoch || history.historyVersion < this.state.history.historyVersion) return
-    if (history.historyVersion === this.state.history.historyVersion) {
+    if (history.historyVersion === this.state.history.historyVersion && (!authoritative || sequence < this.appliedHistorySequence)) {
       // At the same deletion version, out-of-order reads can only add newer clicks.
       // Merge by URL and server time so neither a slow GET nor a POST can lose a click.
       const entries = new Map(this.state.history.entries.map(entry => [entry.url, entry]))
@@ -430,21 +432,33 @@ export class AccountClientController {
   }
 
   deleteHistory = async (url?: string): Promise<boolean> => {
-    if (!this.state.user || this.state.status !== "authenticated") return false
     const generation = this.state.generation
-    const epoch = ++this.historyEpoch
-    this.pendingReadings = []
-    const sequence = ++this.historySequence
-    this.publish({ historyStatus: "loading" })
-    try {
-      const { historyVersion } = await this.request<{ historyVersion: number }>("/history/delete", { method: "POST", body: url ? { url } : {} })
-      if (!this.current(generation) || epoch !== this.historyEpoch) return false
-      this.acceptHistory({ historyVersion, entries: url ? this.state.history.entries.filter(entry => entry.url !== url) : [] }, generation, epoch, sequence)
-      return true
-    } catch (error) {
-      this.failure(error, generation, { historyStatus: "error" })
-      return false
+    const remove = async () => {
+      if (!this.current(generation) || !this.state.user || this.state.status !== "authenticated") return false
+      const epoch = ++this.historyEpoch
+      this.pendingReadings = []
+      this.publish({ historyStatus: "loading" })
+      try {
+        const { historyVersion } = await this.request<{ historyVersion: number }>("/history/delete", { method: "POST", body: url ? { url } : {} })
+        if (!this.current(generation) || epoch !== this.historyEpoch) return false
+        // A version-only acknowledgement cannot prove that our retained local URLs
+        // survived other devices' deletions. Read the authoritative list instead.
+        const sequence = ++this.historySequence
+        const history = await this.request<HistorySnapshot>("/history")
+        if (!this.current(generation) || epoch !== this.historyEpoch) return false
+        if (history.historyVersion < historyVersion) throw new AccountRequestError(409)
+        this.acceptHistory(history, generation, epoch, sequence, true)
+        return true
+      } catch (error) {
+        if (epoch === this.historyEpoch) this.failure(error, generation, { historyStatus: "error" })
+        return false
+      }
     }
+    // A second single-delete must observe the first deletion's server snapshot.
+    // advance() resets this queue so another account never waits on an old request.
+    const deletion = this.historyDeletion.then(remove, remove)
+    this.historyDeletion = deletion
+    return deletion
   }
 
   /** Provider unmount closes the lifetime as well as in-flight work. */

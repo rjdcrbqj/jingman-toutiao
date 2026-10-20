@@ -62,6 +62,8 @@ function harness(preferences: AccountPreferences = defaults) {
     user = value
   }, setCloud: (value: PreferencesSnapshot) => {
     cloud = value
+  }, setHistory: (value: HistorySnapshot) => {
+    history = structuredClone(value)
   }, intercept: (fn: typeof intercept) => {
     intercept = fn
   } }
@@ -219,12 +221,123 @@ describe("account client lifecycle", () => {
     const h = harness()
     await h.client.initialize()
     const wait = deferred<HistorySnapshot>()
-    h.intercept((path, o) => path === "/history" && !o.method ? wait.promise : undefined)
+    let reads = 0
+    h.intercept((path, o) => path === "/history" && !o.method && ++reads === 1 ? wait.promise : undefined)
     const read = h.client.loadHistory()
     await h.client.deleteHistory()
     wait.resolve({ historyVersion: 0, entries: [{ requestId: "old-click", sourceId: "baidu", title: "deleted", url: "https://example.com/a", viewedAt: 10 }] })
     await read
     expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [] })
+  })
+  it("uses the authoritative deletion list after another device deleted a different URL", async () => {
+    const h = harness()
+    const a = { requestId: "click-a-id", sourceId: "baidu" as const, title: "A", url: "https://example.com/a", viewedAt: 2 }
+    const b = { requestId: "click-b-id", sourceId: "baidu" as const, title: "B", url: "https://example.com/b", viewedAt: 1 }
+    h.setHistory({ historyVersion: 0, entries: [a, b] })
+    await h.client.initialize()
+    // Another device deletes A; this device still displays its earlier A/B snapshot.
+    h.setHistory({ historyVersion: 1, entries: [b] })
+    expect(await h.client.deleteHistory(b.url)).toBe(true)
+    const afterDelete = structuredClone(h.client.getSnapshot().history)
+    await h.client.loadHistory()
+    expect({ afterDelete, afterLoad: h.client.getSnapshot().history }).toEqual({
+      afterDelete: { historyVersion: 2, entries: [] },
+      afterLoad: { historyVersion: 2, entries: [] },
+    })
+  })
+  it("confirms overlapping single deletions without retaining either deleted URL", async () => {
+    const h = harness()
+    const a = { requestId: "click-a-id", sourceId: "baidu" as const, title: "A", url: "https://example.com/a", viewedAt: 3 }
+    const b = { requestId: "click-b-id", sourceId: "baidu" as const, title: "B", url: "https://example.com/b", viewedAt: 2 }
+    const c = { requestId: "click-c-id", sourceId: "baidu" as const, title: "C", url: "https://example.com/c", viewedAt: 1 }
+    h.setHistory({ historyVersion: 0, entries: [a, b, c] })
+    await h.client.initialize()
+    const firstAck = deferred<{ historyVersion: number }>()
+    const firstStarted = deferred<void>()
+    h.intercept((path, options) => {
+      if (path === "/history/delete" && (options.body as { url: string }).url === a.url) {
+        h.setHistory({ historyVersion: 1, entries: [b, c] })
+        firstStarted.resolve()
+        return firstAck.promise
+      }
+    })
+    const first = h.client.deleteHistory(a.url)
+    await firstStarted.promise
+    const second = h.client.deleteHistory(b.url)
+    await Promise.resolve()
+    firstAck.resolve({ historyVersion: 1 })
+    const outcomes = await Promise.all([first, second])
+    const afterDelete = structuredClone(h.client.getSnapshot().history)
+    await h.client.loadHistory()
+    expect({ outcomes, afterDelete, afterLoad: h.client.getSnapshot().history }).toEqual({
+      outcomes: [true, true],
+      afterDelete: { historyVersion: 2, entries: [c] },
+      afterLoad: { historyVersion: 2, entries: [c] },
+    })
+  })
+  it("keeps the old display version if deletion succeeds but authoritative refresh fails", async () => {
+    const h = harness()
+    const a = { requestId: "click-a-id", sourceId: "baidu" as const, title: "A", url: "https://example.com/a", viewedAt: 2 }
+    const b = { requestId: "click-b-id", sourceId: "baidu" as const, title: "B", url: "https://example.com/b", viewedAt: 1 }
+    h.setHistory({ historyVersion: 0, entries: [a, b] })
+    await h.client.initialize()
+    h.intercept((path, options) => path === "/history" && !options.method ? Promise.reject(new Error("offline refresh")) : undefined)
+    expect(await h.client.deleteHistory(a.url)).toBe(false)
+    expect(h.client.getSnapshot().history).toEqual({ historyVersion: 0, entries: [a, b] })
+    expect(h.client.getSnapshot().historyStatus).toBe("error")
+    h.intercept(undefined)
+    await h.client.loadHistory()
+    expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [b] })
+  })
+  it("does not block B behind A's deletion queue or execute A's queued deletion as B", async () => {
+    const h = harness()
+    await h.client.initialize()
+    const wait = deferred<{ historyVersion: number }>()
+    const started = deferred<void>()
+    h.intercept((path) => {
+      if (path === "/history/delete") {
+        started.resolve()
+        return wait.promise
+      }
+    })
+    const old = h.client.deleteHistory("https://example.com/a-only")
+    await started.promise
+    const queued = h.client.deleteHistory("https://example.com/a-queued")
+    await h.client.logout()
+    h.intercept(undefined)
+    h.setUser(session("B"))
+    await h.client.refreshSession()
+    expect(await h.client.deleteHistory("https://example.com/b-only")).toBe(true)
+    wait.resolve({ historyVersion: 9 })
+    expect(await Promise.all([old, queued])).toEqual([false, false])
+    expect(h.requests.filter(r => r.path === "/history/delete").map(r => r.body)).toEqual([
+      { url: "https://example.com/a-only" },
+      { url: "https://example.com/b-only" },
+    ])
+    expect(h.client.getSnapshot().user?.account.id).toBe("B")
+    expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [] })
+  })
+  it("preserves a newer confirmed click when the post-delete snapshot arrives late", async () => {
+    const h = harness()
+    await h.client.initialize()
+    const wait = deferred<HistorySnapshot>()
+    const started = deferred<void>()
+    const entry = { requestId: "new-click-id", sourceId: "baidu" as const, title: "new click", url: "https://example.com/new", viewedAt: 1 }
+    let reads = 0
+    h.intercept((path, options) => {
+      if (path === "/history" && !options.method && ++reads === 1) {
+        started.resolve()
+        return wait.promise
+      }
+      if (path === "/history" && options.method === "POST") return Promise.resolve({ historyVersion: 1, entries: [entry] })
+    })
+    const deletion = h.client.deleteHistory()
+    await started.promise
+    await h.client.loadHistory()
+    await h.client.recordReading({ sourceId: "baidu", title: "new click", url: entry.url })
+    wait.resolve({ historyVersion: 1, entries: [] })
+    expect(await deletion).toBe(true)
+    expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [entry] })
   })
   it("uses the Cloudflare-compatible POST deletion endpoint with an explicit JSON body", async () => {
     const h = harness()
@@ -374,7 +487,8 @@ describe("account client lifecycle", () => {
     const old = new Promise<HistorySnapshot>((_resolve, r) => {
       reject = r
     })
-    h.intercept((p, o) => p === "/history" && !o.method ? old : undefined)
+    let reads = 0
+    h.intercept((p, o) => p === "/history" && !o.method && ++reads === 1 ? old : undefined)
     const loading = h.client.loadHistory()
     await h.client.deleteHistory()
     reject(new Error("old read offline"))
