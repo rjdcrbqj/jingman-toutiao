@@ -256,6 +256,8 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .topic-platform-status > div { display: flex; flex-wrap: wrap; gap: 5px 14px; border-bottom: 1px solid var(--portal-line); padding-bottom: 6px; }
 .topic-platform-status strong { color: var(--portal-text); min-width: 80px; font-weight: 500; }
 .topic-platform-status a { color: var(--portal-accent); }
+.topic-search-error { display: block; flex-basis: 100%; color: #ef8c78; }
+.topic-retry { margin: 6px 0 6px 12px; color: var(--portal-accent); }
 .topic-results { width: 100%; min-width: 0; }
 .topic-unknown { border-top: 1px solid var(--portal-line); padding-top: 18px; }
 .topic-unknown > h3 { font-size: 15px; }

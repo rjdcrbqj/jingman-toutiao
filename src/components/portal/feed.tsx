@@ -87,6 +87,12 @@ export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOv
             <span>{timeOverride ?? (published ? `${published} 发布` : `${timeLabel(entry.updatedTime)} 更新`)}</span>
             {contextLabel && <span>{contextLabel}</span>}
             {entry.cached && <span className="cache-label">缓存内容</span>}
+            {contextLabel && entry.cached && (
+              <span>
+                缓存获取于
+                {timeLabel(entry.updatedTime)}
+              </span>
+            )}
             <span className="read-original">
               阅读原文
               <span aria-hidden="true">↗</span>

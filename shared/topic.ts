@@ -1,6 +1,6 @@
-import type { SourceID } from "./types"
+import type { SourceID, SourceResponse } from "./types"
 import type { FeedEntry } from "./portal"
-import { articleSummary } from "./portal"
+import { articleSummary, mergeNews, timeLabel } from "./portal"
 import { sources } from "./sources"
 
 export interface Topic {
@@ -72,6 +72,28 @@ export function publicationTime(value: number | string | undefined): number {
   const time = typeof value === "number" ? value : value ? Date.parse(value) : 0
   return Number.isFinite(time) && time > 0 ? time : 0
 }
+function keywordMatches(text: string, word: string): boolean {
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    if (/[a-z\d]/i.test(word[0]) && at > 0 && /[a-z\d]/i.test(text[at - 1])) continue
+    if (/[a-z\d]/i.test(word.at(-1) ?? "") && /[a-z\d]/i.test(text[at + word.length] ?? "")) continue
+    return true
+  }
+  return false
+}
+export function mergeTopicEntries(responses: readonly SourceResponse[], platform: SourceID | "all"): FeedEntry[] {
+  return mergeNews(responses.filter(r => platform === "all" || sources[r.id].name === sources[platform].name))
+}
+export function searchProgressLabel(results: { status: "success" | "error" }[], expected: number): string {
+  const success = results.filter(r => r.status === "success").length
+  const errors = results.length - success
+  return `${results.length < expected ? "搜索中" : errors ? success ? "部分搜索失败" : "自动搜索暂不可用" : "已自动搜索"}（成功${success}/${expected}，失败${errors}）`
+}
+export function topicEntryTime(entry: FeedEntry, search: boolean): string | undefined {
+  if (!search) return !publicationTime(entry.item.pubDate) ? "发布时间未确认" : undefined
+  const info = typeof entry.item.extra?.info === "string" ? entry.item.extra.info : "主题搜索"
+  const date = timeLabel(entry.item.pubDate)
+  return `${info} · ${date || "时间未确认"}${info.includes("约") && date ? "（搜索页估计）" : ""}`
+}
 export function filterTopicEntries(entries: FeedEntry[], topic: Topic, now = Date.now()): { known: FeedEntry[], unknown: FeedEntry[] } {
   const duration = { "24h": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000, "all": Infinity }[topic.period]
   const include = topic.include.map(t => t.toLowerCase())
@@ -79,14 +101,14 @@ export function filterTopicEntries(entries: FeedEntry[], topic: Topic, now = Dat
   const seen = new Set<string>()
   const filtered = entries.filter((entry) => {
     const text = `${entry.item.title} ${articleSummary(entry.item)}`.toLowerCase()
-    if (!include.some(t => text.includes(t)) || exclude.some(t => text.includes(t)) || seen.has(entry.item.url)) return false
+    if (!include.some(t => keywordMatches(text, t)) || exclude.some(t => keywordMatches(text, t)) || seen.has(entry.item.url)) return false
     const time = publicationTime(entry.item.pubDate)
     if (time && (time < now - duration || time > now + 300000)) return false
     seen.add(entry.item.url)
     return true
   })
   if (topic.sort === "latest") filtered.sort((a, b) => publicationTime(b.item.pubDate) - publicationTime(a.item.pubDate))
-  else filtered.sort((a, b) => include.reduce((n, t) => n + Number(b.item.title.toLowerCase().includes(t)) - Number(a.item.title.toLowerCase().includes(t)), 0))
+  else filtered.sort((a, b) => include.reduce((n, t) => n + Number(keywordMatches(b.item.title.toLowerCase(), t)) - Number(keywordMatches(a.item.title.toLowerCase(), t)), 0))
   return { known: filtered.filter(e => publicationTime(e.item.pubDate)), unknown: filtered.filter(e => !publicationTime(e.item.pubDate)) }
 }
 export function platformSearchLink(id: SourceID, keyword: string): string | undefined {

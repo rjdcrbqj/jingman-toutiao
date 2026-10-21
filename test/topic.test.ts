@@ -1,12 +1,31 @@
 import { describe, expect, it } from "vitest"
-import { filterTopicEntries, platformSearchLink, readTopics, topicPlatforms, topicSources, validateTopicSettings, writeTopics } from "../shared/topic"
+import { filterTopicEntries, mergeTopicEntries, platformSearchLink, readTopics, searchProgressLabel, topicEntryTime, topicPlatforms, topicSources, validateTopicSettings, writeTopics } from "../shared/topic"
 import type { Topic } from "../shared/topic"
 import type { FeedEntry } from "../shared/portal"
+import type { SourceResponse } from "../shared/types"
 
 const topic: Topic = { id: "topic-one", name: "跨境电商", include: ["Temu", "跨境"], exclude: ["培训"], scope: "all", platforms: [], period: "7d", sort: "latest" }
 const now = Date.parse("2026-10-21T08:00:00Z")
 const entry = (title: string, pubDate?: number): FeedEntry => ({ key: title, sourceId: "baidu", item: { id: title, title, url: `https://example.com/${encodeURIComponent(title)}`, pubDate }, updatedTime: now, cached: false })
 describe("个性化主题", () => {
+  it("同一原文被多平台收录时，各平台筛选均可看到；全部平台只显示一次", () => {
+    const item = entry("跨境消息", now).item
+    const responses: SourceResponse[] = [{ id: "ithome", status: "success", updatedTime: now, items: [item] }, { id: "v2ex-share", status: "success", updatedTime: now, items: [item] }]
+    expect(mergeTopicEntries([...responses], "all")).toHaveLength(1)
+    expect(mergeTopicEntries([...responses], "v2ex-share")).toHaveLength(1)
+  })
+  it("成功加429明确部分失败，未返回的关键词显示处理中", () => {
+    expect(searchProgressLabel([{ status: "success" }, { status: "error" }], 2)).toContain("部分搜索失败")
+    expect(searchProgressLabel([{ status: "success" }], 2)).toContain("搜索中")
+  })
+  it("英文关键词按词界匹配，Temu不能误命中Temurin，AI仍匹配中文相邻词", () => {
+    const t = { ...topic, include: ["Temu", "AI"], period: "all" as const }
+    expect(filterTopicEntries([entry("Temurin版本", now), entry("temu_api", now), entry("AI时代", now)], t, now).known.map(e => e.item.title)).toEqual(["temu_api", "AI时代"])
+  })
+  it("搜索项目和旧缓存均显示原日期，不只给出项目更新标签", () => {
+    const e = { ...entry("跨境工具", now), cached: true, item: { ...entry("跨境工具", now).item, extra: { info: "项目更新 · 8 stars" } } }
+    expect(topicEntryTime(e, true)).toContain("10/21")
+  })
   it("任意名称与词可保存，规范化词但不改原偏好", () => {
     const storage = new Map<string, string>([["jingman-guest-preferences", "原设置"]])
     const adapter = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => {
