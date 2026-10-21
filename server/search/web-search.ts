@@ -96,8 +96,11 @@ export function createWebSearchService(deps: WebSearchDependencies) {
         const reply: WebSearchReply = { provider: "bocha", status: "success", responses: parseWebSearch(page, request, now), updatedTime: now }
         await deps.setCache(cacheKey, reply)
         return reply
-      } catch {
+      } catch (error) {
         if (cached) return { ...cached, status: "cache", responses: cached.responses.map(r => ({ ...r, status: "cache" })), notice: "跨站搜索暂不可用，显示此前索引缓存" }
+        const failure = error as { response?: { status?: number }, data?: { message?: unknown, msg?: unknown } }
+        if ([402, 403].includes(failure.response?.status ?? 0) && /余额|额度|充值|quota|balance|credit|insufficient/i.test(String(failure.data?.message || failure.data?.msg || ""))) throw createError({ statusCode: 503, message: "跨站搜索服务额度不足，站内搜索仍可使用", data: { reason: "provider_quota" } })
+        if (failure.response?.status === 401) throw createError({ statusCode: 503, message: "跨站搜索服务配置暂不可用", data: { reason: "provider_auth" } })
         throw createError({ statusCode: 502, message: "跨站搜索暂不可用，请稍后再试或联系管理员检查服务配置" })
       }
     })()

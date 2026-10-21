@@ -25,7 +25,7 @@ async function getJSON(path: string, signal: AbortSignal): Promise<TopicSearchBa
 async function getWebJSON(request: WebSearchRequest, signal: AbortSignal): Promise<TopicSearchBatch> {
   const response = await fetch("/api/topic-web-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal })
   const data = await response.json()
-  if (!response.ok) throw new Error(response.status === 429 ? "跨站搜索次数已达上限，请稍后再试" : response.status === 503 ? "跨站搜索尚未开通" : "跨站搜索暂不可用，请稍后重试")
+  if (!response.ok) throw new Error(data.data?.reason === "provider_quota" ? "跨站搜索服务额度不足，站内搜索仍可使用" : data.data?.reason === "provider_auth" ? "跨站搜索服务配置暂不可用" : response.status === 429 ? "跨站搜索次数已达上限，请稍后再试" : response.status === 503 ? "跨站搜索尚未开通" : "跨站搜索暂不可用，请稍后重试")
   return webSearchPayload(data)
 }
 export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topic, query: string, refresh: number, edit: () => void, change: (topic: Topic) => void }) {

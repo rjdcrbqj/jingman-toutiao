@@ -135,4 +135,12 @@ describe("跨站网页搜索", () => {
     expect(error.statusCode).toBe(502)
     expect(error.message).not.toContain("test-key")
   })
+  it("第三方额度不足给出可处理原因，同时不暴露上游错误细节", async () => {
+    const error = await createWebSearchService({ ...deps(), fetchSearch: async () => {
+      throw Object.assign(new Error("test-key"), { response: { status: 403 }, data: { message: "账户余额不足 test-key" } })
+    } })(input, "client").catch(e => e)
+    expect(error.statusCode).toBe(503)
+    expect(error.data.reason).toBe("provider_quota")
+    expect(error.message).not.toContain("test-key")
+  })
 })
