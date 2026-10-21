@@ -1,0 +1,18 @@
+{
+  "repository": "rjdcrbqj/jingman-toutiao",
+  "remote": "backup",
+  "accountID": "6ed2d090c43173f123aef2904b2477ad",
+  "project": "newsnow-zhangxiao",
+  "productionBranch": "main",
+  "previewBranch": "accounts-preview",
+  "productionURL": "https://newsnow-zhangxiao.pages.dev",
+  "productionDatabase": "newsnow-zhangxiao-db",
+  "productionDatabaseID": "5ee5b754-d0e0-4ad8-8916-a7e33a35d37b",
+  "previewDatabaseID": "79f203ee-910d-49d9-a837-98e0610a86f9",
+  "productionAccountEnabled": false,
+  "baseline": {
+    "sourceSHA": "34421aaa639f0167a373d331e8454446481da4a9",
+    "deploymentID": "25624a6e-37f7-41d2-a5ad-5e84cb57dd11",
+    "note": "原部署在未提交界面改动时上传，元数据0560c99不代表完整界面；34421aa为随后保存的线上源码快照。原构建包未留存，恢复原部署使用deploymentID。"
+  }
+}

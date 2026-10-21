@@ -1,0 +1,26 @@
+name = "newsnow-zhangxiao"
+pages_build_output_dir = "dist/output/public"
+compatibility_date = "2026-10-20"
+compatibility_flags = [ "nodejs_compat" ]
+send_metrics = false
+
+[vars]
+ENABLE_CACHE = "true"
+INIT_TABLE = "false"
+ACCOUNT_ENABLED = "false"
+
+[[d1_databases]]
+binding = "NEWSNOW_DB"
+database_name = "newsnow-zhangxiao-db"
+database_id = "5ee5b754-d0e0-4ad8-8916-a7e33a35d37b"
+
+[env.preview.vars]
+ENABLE_CACHE = "true"
+INIT_TABLE = "false"
+ACCOUNT_ENABLED = "true"
+AUTH_BASE_URL = "https://accounts-preview.newsnow-zhangxiao.pages.dev"
+
+[[env.preview.d1_databases]]
+binding = "NEWSNOW_DB"
+database_name = "jingman-accounts-preview"
+database_id = "79f203ee-910d-49d9-a837-98e0610a86f9"
