@@ -30,7 +30,7 @@ Interfaces: Topic、TopicSettings、topicSources、validateTopicSettings、filte
 - [ ] 运行定向测试通过并提交。
 
 ### Task 2: 真实公开搜索与服务器
-Files: server/search/adapters.ts、server/search/service.ts、server/search/schema.sql、server/api/topic-search.ts；test/topic-search.test.ts。
+Files: server/search/adapters.ts、server/search/service.ts、migrations/0004_topic_search_limits.sql、server/api/topic-search.ts；test/topic-search.test.ts。独立SQL显式执行，不运行账号迁移链。
 Interfaces: SearchRequest、SearchResult；parseBaiduSearch、parseBilibiliSearch；createTopicSearchHandler(deps)。
 - [ ] 匿名探测百度资讯/B站HTML，保存公共返回证据，选可复核的解析形态。
 - [ ] 先写页面验证、无效链接/日期、缓存键隔离、失败缓存、限流/缺配置测试，观察失败。

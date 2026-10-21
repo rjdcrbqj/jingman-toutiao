@@ -40,7 +40,7 @@ describe("主题主动搜索", () => {
   })
   it("真实SQLite原子限额30次/10分钟，过期可恢复", async () => {
     const db = createDatabase(sqlite({ name: ":memory:" }))
-    await db.exec(readFileSync("server/search/schema.sql", "utf8"))
+    await db.exec(readFileSync("migrations/0004_topic_search_limits.sql", "utf8"))
     const store = createSearchStore(db)
     for (let i = 0; i < 30; i++) expect(await store.takeQuota("hash", now)).toBe(true)
     expect(await store.takeQuota("hash", now)).toBe(false)
