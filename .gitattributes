@@ -1,0 +1,2 @@
+# Keep CRLF bytes in source ZIP archives as well as Git checkouts.
+*.cmd -text
