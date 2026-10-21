@@ -66,8 +66,11 @@ html:not(.dark) {
 .icon-button:hover { background: var(--portal-hover); color: var(--portal-text); }
 .theme-toggle { width: 38px; height: 38px; }
 .theme-toggle > span { width: 25px; height: 25px; }
-.platform-bar { display: flex; gap: 7px; background: var(--portal-panel); padding: 6px; border-radius: 11px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
-.platform-bar::-webkit-scrollbar { display: none; }
+.platform-bar { display: flex; gap: 7px; background: var(--portal-panel); padding: 6px; border-radius: 11px; margin-bottom: 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--portal-muted) var(--portal-hover); }
+.platform-bar::-webkit-scrollbar { height: 8px; }
+.platform-bar::-webkit-scrollbar-track { background: var(--portal-hover); border-radius: 8px; }
+.platform-bar::-webkit-scrollbar-thumb { background: var(--portal-muted); border-radius: 8px; }
+.platform-bar::-webkit-scrollbar-thumb:hover { background: var(--portal-accent); }
 .platform-bar button { color: var(--portal-muted); padding: 7px 21px; border-radius: 8px; flex-shrink: 0; white-space: nowrap; font-size: 13px; transition: background .15s, color .15s; }
 .platform-bar button:hover { background: var(--portal-hover); color: var(--portal-text); }
 .platform-bar button.active { color: #161b1e; background: #ff7849; font-weight: 650; }
