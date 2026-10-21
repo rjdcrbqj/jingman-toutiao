@@ -7,6 +7,7 @@ import { sources } from "@shared/sources"
 import { SourceIcon } from "./feed"
 
 const dragType = "application/x-jingman-sort"
+const sourceNameOrder = new Intl.Collator("zh-CN-u-co-pinyin", { numeric: true, sensitivity: "base" })
 export function SortableButton({ id, group, items, children, className = "", active, enabled = true, vertical = false, onMove, onClick }: {
   id: string
   group: string
@@ -94,7 +95,9 @@ export function LayoutDialog({ editor, layout, column, defaults, close, save }: 
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
-  const all = Object.entries(sources).filter(([id, s]) => !s.redirect && (`${id} ${s.name} ${s.title ?? ""}`).toLowerCase().includes(query.toLowerCase()))
+  const all = Object.entries(sources)
+    .filter(([id, s]) => !s.redirect && (`${id} ${s.name} ${s.title ?? ""}`).toLowerCase().includes(query.toLowerCase()))
+    .sort(([a], [b]) => sourceNameOrder.compare(sourceTitle(a as SourceID), sourceTitle(b as SourceID)))
   const commit = (next: PortalLayout) => {
     try {
       save(validateLayout(next))
