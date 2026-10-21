@@ -292,3 +292,5 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .topic-search-heading strong { color: var(--portal-text); font-size: 15px; }
 .topic-search-heading label { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; }
 .topic-search-heading input { accent-color: var(--portal-accent); }
+.topic-web-search { border: 1px solid var(--portal-line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.topic-web-search strong { color: var(--portal-accent); }

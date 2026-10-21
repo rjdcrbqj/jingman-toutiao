@@ -9,41 +9,70 @@ import { runTopicJobs } from "@shared/topic-jobs"
 import { moveItem } from "@shared/portal-layout"
 import { searchProviders } from "@shared/topic-search"
 import type { SearchPlatform } from "@shared/topic-search"
+import type { WebSearchRequest } from "@shared/topic-web-search"
 import { NewsRow } from "./feed"
 import { SortableButton } from "./layout"
 import { useFocus } from "~/hooks/useFocus"
 
-async function getJSON(path: string, signal: AbortSignal): Promise<SourceResponse> {
+async function getJSON(path: string, signal: AbortSignal): Promise<SourceResponse[]> {
   const response = await fetch(path, { signal })
   const data = await response.json()
   if (!response.ok) throw new Error(response.status === 429 ? "搜索较频繁，稍后可重试" : "暂时无法获取，仍可前往平台搜索")
   if (!Array.isArray(data.items) || !sources[data.id as SourceID] || !["success", "cache"].includes(data.status)) throw new Error("来源返回格式异常")
-  return data
+  return [data]
+}
+async function getWebJSON(request: WebSearchRequest, signal: AbortSignal): Promise<SourceResponse[]> {
+  const response = await fetch("/api/topic-web-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal })
+  const data = await response.json()
+  if (!response.ok) throw new Error(response.status === 429 ? "跨站搜索次数已达上限，请稍后再试" : response.status === 503 ? "跨站搜索尚未开通" : "跨站搜索暂不可用，请稍后重试")
+  if (!Array.isArray(data.responses) || !["success", "cache"].includes(data.status) || data.responses.some((r: SourceResponse) => !sources[r.id] || !Array.isArray(r.items))) throw new Error("跨站搜索返回格式异常")
+  return data.responses
 }
 export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topic, query: string, refresh: number, edit: () => void, change: (topic: Topic) => void }) {
   const [platform, setPlatform] = useState<SourceID | "all">("all")
-  const [results, setResults] = useState<Record<string, TopicJobResult<SourceResponse>>>({})
+  const [results, setResults] = useState<Record<string, TopicJobResult<SourceResponse[]>>>({})
   const [total, setTotal] = useState(0)
   const [running, setRunning] = useState(false)
   const [termCount, setTermCount] = useState(2)
   const [visible, setVisible] = useState(20)
   const [includeExisting, setIncludeExisting] = useState(false)
-  const activeJobs = useRef<{ jobs: TopicJob<SourceResponse>[], controller: AbortController, fingerprint: string } | null>(null)
+  const [webConfig, setWebConfig] = useState<{ configured: boolean, dailyLimit: number } | null>()
+  const [webTarget, setWebTarget] = useState<SourceID | "all">("all")
+  const webEnabled = webConfig?.configured === true
+  const activeJobs = useRef<{ jobs: TopicJob<SourceResponse[]>[], controller: AbortController, fingerprint: string } | null>(null)
   const { isFocused, toggleFocus } = useFocus()
   const ids = topicSources(topic)
   const platformIds = topicPlatformIds(topic)
   const fingerprint = JSON.stringify([topic.id, topic.include, topic.exclude, topic.period, topic.sort, [...ids].sort()])
   useEffect(() => {
+    const controller = new AbortController()
+    void fetch("/api/topic-web-search?status=1", { signal: controller.signal }).then(async (r) => {
+      if (!r.ok) throw new Error("配置暂不可用")
+      const config = await r.json()
+      if (typeof config.configured !== "boolean" || typeof config.dailyLimit !== "number") throw new Error("配置暂不可用")
+      if (!controller.signal.aborted) setWebConfig(config)
+    }).catch(() => {
+      if (!controller.signal.aborted) setWebConfig(null)
+    })
+    return () => controller.abort()
+  }, [refresh])
+  useEffect(() => {
     setTermCount(2)
     setPlatform("all")
     setVisible(20)
+    setWebTarget("all")
   }, [fingerprint])
   useEffect(() => {
     const controller = new AbortController()
     setResults({})
     setRunning(true)
     const keywords = topic.include.slice(0, termCount)
-    const jobs: { key: string, run: (signal: AbortSignal) => Promise<SourceResponse> }[] = []
+    const jobs: TopicJob<SourceResponse[]>[] = []
+    if (webEnabled) {
+      for (const keyword of keywords) {
+        jobs.push({ key: `web:${keyword}`, run: signal => getWebJSON({ q: keyword, period: topic.period, sort: topic.sort, platforms: webTarget === "all" || !platformIds.includes(webTarget) ? platformIds : [webTarget] }, signal) })
+      }
+    }
     const has = (name: string) => ids.some(id => sources[id].name === name)
     for (const provider of Object.keys(searchProviders) as SearchPlatform[]) {
       if (!has(searchProviders[provider].name)) continue
@@ -63,17 +92,21 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
       if (!controller.signal.aborted) setRunning(false)
     })
     return () => controller.abort()
-  }, [fingerprint, refresh, termCount, includeExisting])
-  const responses = Object.values(results).flatMap(r => r.status === "success" ? [r.value] : [])
+  }, [fingerprint, refresh, termCount, includeExisting, webEnabled, webTarget])
+  const responses = Object.values(results).flatMap(r => r.status === "success" ? r.value : [])
   const matched = filterTopicEntries(mergeTopicEntries(responses, platform), topic)
   const textMatches = (e: FeedEntry) => !query.trim() || `${e.item.title} ${e.item.extra?.hover ?? ""} ${sources[e.sourceId].name}`.toLowerCase().includes(query.trim().toLowerCase())
   const known = matched.known.filter(textMatches)
   const unknown = matched.unknown.filter(textMatches)
-  const searchURLs = new Set(Object.entries(results).flatMap(([key, value]) => key.startsWith("search:") && value.status === "success" ? value.value.items.map(i => `${value.value.id}:${i.url}`) : []))
+  const webResults = Object.entries(results).filter(([key]) => key.startsWith("web:"))
+  const urlsFor = (prefix: string) => new Set(Object.entries(results).flatMap(([key, value]) => key.startsWith(prefix) && value.status === "success" ? value.value.flatMap(r => r.items.map(i => `${r.id}:${i.url}`)) : []))
+  const searchURLs = urlsFor("search:")
+  const webURLs = urlsFor("web:")
   const row = (entry: FeedEntry, index: number) => {
+    const web = webURLs.has(`${entry.sourceId}:${entry.item.url}`) && entry.item.extra?.info?.toString().includes("博查索引")
     const search = searchURLs.has(`${entry.sourceId}:${entry.item.url}`)
-    const subtitle = search ? Object.values(searchProviders).find(p => p.name === sources[entry.sourceId].name)?.label : undefined
-    return <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} contextLabel={search ? "主题搜索" : "现有资讯匹配"} timeOverride={topicEntryTime(entry, search)} subtitleOverride={subtitle} />
+    const subtitle = web ? "公开网页索引" : search ? Object.values(searchProviders).find(p => p.name === sources[entry.sourceId].name)?.label : undefined
+    return <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} contextLabel={web ? "跨站搜索 · 博查" : search ? "主题搜索" : "现有资讯匹配"} timeOverride={topicEntryTime(entry, !!web || search)} subtitleOverride={subtitle} />
   }
   const failedCount = Object.values(results).filter(r => r.status === "error").length
   const retryFailed = () => {
@@ -137,7 +170,15 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
             同时显示现有资讯匹配
           </label>
         </div>
-        <p>按你的包含词分别搜索网站，获取热榜之外的内容。已接入AMZ123、华尔街见闻的文章搜索及GitHub项目搜索；百度资讯搜索受限时会提示。微博、知乎待官方接口配置。</p>
+        <div className="topic-web-search" aria-label="跨站搜索服务">
+          <strong>跨站搜索 · 博查网页索引</strong>
+          <p role="status">{webConfig === undefined ? "正在检查服务状态" : webConfig === null ? "跨站搜索服务状态暂不可用，站内搜索仍可使用" : !webEnabled ? "跨站搜索尚未开通，站内搜索仍可使用" : `${searchProgressLabel(webResults.map(([, r]) => r), Math.min(termCount, topic.include.length))} · ${webTarget === "all" ? "搜索主题所选平台范围" : `仅搜索${sources[webTarget].name}`}`}</p>
+          <p>搜索已收录的公开页面，每词最多50条；不等于完整站内搜索，也不保证每个平台都有结果。可单独搜索当前平台，或在主题设置中选择网站范围。</p>
+          {webEnabled && platform !== "all" && <button type="button" className="topic-retry" disabled={running || webTarget === platform} onClick={() => setWebTarget(platform)}>跨站搜索当前平台</button>}
+          {webEnabled && webTarget !== "all" && <button type="button" className="topic-retry" disabled={running} onClick={() => setWebTarget("all")}>恢复主题搜索范围</button>}
+          {webResults.map(([key, r]) => r.status === "error" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${r.message}`}</p> : null)}
+        </div>
+        <p>站内搜索已接入AMZ123、华尔街见闻文章及GitHub项目；百度资讯搜索受限时会提示。微博、知乎的官方站内搜索待配置，与跨站网页索引分开显示。</p>
         <p>每个网站每个词先搜索前20条，再按排除词、时间和排序整理；不代表全站全部结果。</p>
         <p role="status">
           {running ? "正在分批获取" : "本轮获取结束"}
@@ -176,7 +217,8 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
               const rows = Object.entries(results).filter(([key, r]) => key.startsWith("source:") && key.substring(7) in sources && sources[key.substring(7) as SourceID].name === name && r)
               const provider = (Object.keys(searchProviders) as SearchPlatform[]).find(key => searchProviders[key].name === name)
               const searches = provider ? Object.entries(results).filter(([key]) => key.startsWith(`search:${provider}:`)) : []
-              const cached = searches.some(([, r]) => r.status === "success" && r.value.status === "cache")
+              const cached = searches.some(([, r]) => r.status === "success" && r.value.some(v => v.status === "cache"))
+              const webCount = webResults.flatMap(([, r]) => r.status === "success" ? r.value : []).filter(r => sources[r.id].name === name).reduce((n, r) => n + r.items.length, 0)
               const link = platformSearchLink(id, topic.include[0])
               return (
                 <div key={id}>
@@ -184,6 +226,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
                   <span>
                     {provider ? `${searchProviders[provider].label} · ${searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length))}` : name === "微博" || name === "知乎" ? "主动搜索待官方授权" : "尚未接入主动搜索"}
                     {cached && " · 搜索缓存"}
+                    {webEnabled && ` · 本轮跨站索引返回${webCount}条`}
                     {" "}
                     ·
                     {" "}
@@ -237,7 +280,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         {!known.length && !unknown.length && (
           <div className="feed-empty">
             <h3>{running ? "正在查找相关内容" : "暂未找到匹配内容"}</h3>
-            <p>{platform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[platform].name) ? "该平台尚未接入主动搜索，可在平台状态中打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
+            <p>{platform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[platform].name) && !webEnabled ? "该平台的站内搜索尚未接入，跨站搜索待开通；可打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
             <button type="button" className="primary-button" onClick={edit}>调整主题</button>
           </div>
         )}
