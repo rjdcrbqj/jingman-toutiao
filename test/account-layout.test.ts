@@ -82,6 +82,15 @@ describe("自定义平台与栏目", () => {
     expect(merged.modules.find(m => m.id === "module-b")?.name).toBe("AI")
     expect(new Set(merged.modules.map(m => m.name)).size).toBe(2)
   })
+  it("容量冲突时拒绝合并，不能静默丢掉云端已保存的第12个栏目", () => {
+    const modules: CustomModule[] = Array.from({ length: 11 }, (_, i) => ({ id: `module-${i}`, name: String(i), sources: ["aihot"] }))
+    const before = { ...emptyLayout(), modules }
+    const local: PortalLayout = { ...before, modules: [...modules, { id: "module-local", name: "本机", sources: ["aihot"] }] }
+    const fresh: PortalLayout = { ...before, modules: [...modules, { id: "module-remote", name: "远端", sources: ["amz123"] }] }
+    const saved = structuredClone(fresh)
+    expect(() => rebaseLayout(before, local, fresh)).toThrow("未保存")
+    expect(fresh).toEqual(saved)
+  })
   it("sQLite隔离不同账号、CAS冲突不覆盖布局，迁移不改原偏好和cache", async () => {
     const db = createDatabase(sqlite({ name: ":memory:" }))
     try {

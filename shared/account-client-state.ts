@@ -2,7 +2,7 @@ import type { AccountPreferences, HistorySnapshot, PreferencesSnapshot, ReadingI
 import { validatePreferencesPatch, validateReadingInput } from "./account"
 import type { ColumnID } from "./types"
 import { columns } from "./metadata"
-import { emptyLayout, rebaseLayout } from "./portal-layout"
+import { LayoutCapacityError, emptyLayout, rebaseLayout } from "./portal-layout"
 
 export interface PublicAccountConfig {
   enabled: boolean
@@ -73,6 +73,7 @@ export interface AccountClientSnapshot {
   historyStatus: "idle" | "loading" | "synced" | "pending" | "error"
   guestImportAvailable: boolean
   error?: string
+  layoutWarning?: string
 }
 interface Intent {
   before: AccountPreferences
@@ -110,6 +111,7 @@ export class AccountClientController {
   private logoutPending = false
   private logoutIdentity?: string
   private reconciling = false
+  private layoutWarning?: string
   private identityListeners = new Set<() => void>()
 
   constructor(private readonly options: ClientOptions) {
@@ -137,7 +139,7 @@ export class AccountClientController {
   }
 
   private publish(update: Partial<AccountClientSnapshot>) {
-    this.state = { ...this.state, ...update }
+    this.state = { ...this.state, ...update, layoutWarning: this.layoutWarning }
     for (const listener of this.listeners) listener()
   }
 
@@ -165,6 +167,7 @@ export class AccountClientController {
   }
 
   private resetAccount() {
+    this.layoutWarning = undefined
     this.cloud = undefined
     this.pending = []
     this.pendingReadings = []
@@ -209,9 +212,21 @@ export class AccountClientController {
     }
   }
 
+  private rebaseIntent(intent: Intent, preferences: AccountPreferences): Partial<AccountPreferences> {
+    try {
+      return rebasePreferenceIntent(intent.before, intent.patch, { version: 0, preferences })
+    } catch (error) {
+      if (!(error instanceof LayoutCapacityError)) throw error
+      // Reject only this unsaved layout edit. Never prune confirmed remote modules.
+      this.layoutWarning = error.message
+      delete intent.patch.layout
+      return rebasePreferenceIntent(intent.before, intent.patch, { version: 0, preferences })
+    }
+  }
+
   private optimistic(): AccountPreferences {
     let preferences = copy(this.cloud?.preferences ?? this.state.preferences)
-    for (const intent of this.pending) preferences = { ...preferences, ...rebasePreferenceIntent(intent.before, intent.patch, { version: 0, preferences }) }
+    for (const intent of this.pending) preferences = { ...preferences, ...this.rebaseIntent(intent, preferences) }
     return preferences
   }
 
@@ -267,6 +282,7 @@ export class AccountClientController {
     const patch = validatePreferencesPatch(value)
     if (!Object.keys(patch).length) return
     if (this.logoutPending) return
+    if (patch.layout) this.layoutWarning = undefined
     if (!this.state.user && this.state.status === "guest") {
       this.guest = { ...this.guest, ...patch }
       this.options.persistGuest?.(copy(this.guest))
@@ -297,8 +313,13 @@ export class AccountClientController {
           let preferences = copy(this.cloud!.preferences)
           let patch: Partial<AccountPreferences> = {}
           for (const intent of batch) {
-            patch = { ...patch, ...rebasePreferenceIntent(intent.before, intent.patch, { version: this.cloud!.version, preferences }) }
+            patch = { ...patch, ...this.rebaseIntent(intent, preferences) }
             preferences = { ...preferences, ...patch }
+          }
+          if (!Object.keys(patch).length) {
+            this.pending.splice(0, batch.length)
+            this.publish({ preferences: this.optimistic(), syncStatus: this.pending.length ? "pending" : "synced" })
+            break
           }
           try {
             const cloud = await this.request<PreferencesSnapshot>("/preferences", { method: "PATCH", body: { version: this.cloud!.version, patch } })

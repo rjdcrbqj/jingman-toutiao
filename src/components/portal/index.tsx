@@ -70,9 +70,12 @@ export function Portal({ column }: { column: ColumnID }) {
   const saveLayout = (next: PortalLayout) => {
     if (!canCustomize) return
     void account.updatePreferences({ layout: validateLayout(next) })
-    setNotice("自定义设置已保存")
+    setNotice(account.user ? "自定义设置已更新，请留意账号同步提示" : "自定义设置已保存")
   }
   const clearModule = () => {
+    setPlatform("all")
+    setQuery("")
+    setVisible(20)
     if (!layout.activeModule || !canCustomize) return
     const next = { ...layout }
     delete next.activeModule

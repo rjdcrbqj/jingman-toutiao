@@ -254,4 +254,3 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
   .layout-actions { position: sticky; bottom: -17px; background: var(--portal-panel); padding-bottom: 8px; }
   .layout-dialog { max-height: 92dvh; }
 }
-

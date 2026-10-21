@@ -132,6 +132,41 @@ describe("account client lifecycle", () => {
     const writes = h.requests.filter(r => (r.body as { patch?: unknown })?.patch)
     expect(writes[1].body).toEqual({ version: 1, patch: { focus: ["baidu", "zhihu", "v2ex"] } })
   })
+  it("keeps the remote twelfth module on conflict, warns, and still syncs unrelated edits", async () => {
+    const common = Array.from({ length: 11 }, (_, i) => ({ id: `module-${i}`, name: `栏目${i}`, sources: ["aihot" as const] }))
+    const before = { ...emptyLayout(), modules: common }
+    const local = { ...before, modules: [...common, { id: "module-local", name: "本机新增", sources: ["aihot" as const] }] }
+    const remote = { ...before, modules: [...common, { id: "module-remote", name: "其他设备新增", sources: ["amz123" as const] }] }
+    const h = harness({ ...defaults, layout: before })
+    await h.client.initialize()
+    h.setCloud({ version: 1, preferences: { ...defaults, layout: remote } })
+    await h.client.updatePreferences({ layout: local, theme: "dark" })
+    expect(h.client.getSnapshot().preferences).toEqual({ ...defaults, layout: remote, theme: "dark" })
+    expect(h.client.getSnapshot().syncStatus).toBe("synced")
+    expect(h.client.getSnapshot().layoutWarning).toContain("未保存")
+    const writes = h.requests.filter(r => r.method === "PATCH")
+    expect(writes).toHaveLength(2)
+    expect(writes[1].body).toEqual({ version: 1, patch: { theme: "dark" } })
+    await h.client.updatePreferences({ layout: { ...remote, modules: common } })
+    expect(h.client.getSnapshot().layoutWarning).toBeUndefined()
+    expect(h.client.getSnapshot().preferences.layout?.modules).toHaveLength(11)
+    expect(h.persisted).toEqual([])
+  })
+  it("settles layout-only capacity conflicts without a destructive retry or stale warning after logout", async () => {
+    const modules = Array.from({ length: 11 }, (_, i) => ({ id: `module-${i}`, name: `栏目${i}`, sources: ["aihot" as const] }))
+    const before = { ...emptyLayout(), modules }
+    const h = harness({ ...defaults, layout: before })
+    await h.client.initialize()
+    const remote = { ...before, modules: [...modules, { id: "module-remote", name: "远端", sources: ["amz123" as const] }] }
+    h.setCloud({ version: 1, preferences: { ...defaults, layout: remote } })
+    await h.client.updatePreferences({ layout: { ...before, modules: [...modules, { id: "module-local", name: "本机", sources: ["aihot"] }] } })
+    expect(h.requests.filter(r => r.method === "PATCH")).toHaveLength(1)
+    expect(h.client.getSnapshot().preferences.layout).toEqual(remote)
+    expect(h.client.getSnapshot().syncStatus).toBe("synced")
+    expect(h.client.getSnapshot().layoutWarning).toContain("未保存")
+    await h.client.logout()
+    expect(h.client.getSnapshot().layoutWarning).toBeUndefined()
+  })
   it("keeps displayed data and explicit pending changes after network failure, then retries", async () => {
     const h = harness({ focus: ["baidu"], theme: "auto", column: "hottest" })
     await h.client.initialize()

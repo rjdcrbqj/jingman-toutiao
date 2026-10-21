@@ -48,10 +48,11 @@ export function AccountStatus() {
   else if (account.historyStatus === "error" || account.historyStatus === "pending") text = "阅读记录尚未同步或最新列表未确认，请重试。"
   else if (account.syncStatus === "syncing" || account.syncStatus === "loading") text = "正在同步个人偏好…"
   else if (account.user && account.syncStatus === "synced") text = "账号偏好已同步"
-  if (!text && !wechatResult) return null
+  if (!text && !wechatResult && !account.layoutWarning) return null
   return (
-    <div className={`account-status ${pending || wechatResult ? "account-status-warning" : ""}`} role="status" aria-live="polite">
+    <div className={`account-status ${pending || wechatResult || account.layoutWarning ? "account-status-warning" : ""}`} role="status" aria-live="polite">
       {text && <span>{text}</span>}
+      {account.layoutWarning && <span>{account.layoutWarning}</span>}
       {wechatResult && <span>{wechatResult}</span>}
       {pending && (
         <button

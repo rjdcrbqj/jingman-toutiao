@@ -64,6 +64,11 @@ export function moveItem<T extends string>(items: readonly T[], moving: T, targe
   return result
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+export class LayoutCapacityError extends Error {
+  constructor() {
+    super("另一设备已将栏目加满，本次栏目设置未保存，请删除一个栏目后再添加。")
+  }
+}
 /** Preserve unrelated device edits; reapply only the local views/module fields that changed. */
 export function rebaseLayout(before: PortalLayout, changed: PortalLayout, fresh: PortalLayout): PortalLayout {
   const result = structuredClone(fresh)
@@ -89,7 +94,8 @@ export function rebaseLayout(before: PortalLayout, changed: PortalLayout, fresh:
     const order = changed.modules.map(m => m.id)
     modules = [...order.flatMap(id => modules.filter(m => m.id === id)), ...modules.filter(m => !order.includes(m.id))]
   }
-  result.modules = modules.slice(0, 12)
+  if (modules.length > 12) throw new LayoutCapacityError()
+  result.modules = modules
   // Keep unchanged remote names when two devices independently add the same title.
   const unchanged = result.modules.filter(m => fresh.modules.some(f => f.id === m.id && f.name === m.name))
   const namingOrder = [...unchanged, ...result.modules.filter(m => !unchanged.includes(m))]
