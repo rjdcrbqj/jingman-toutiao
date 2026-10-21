@@ -12,7 +12,7 @@ export async function releasePipeline(a, { mode, sha }) {
     await a.smoke(result.preview)
     result.status = "preview-passed"
     if (mode === "publish") {
-      await a.database()
+      result.database = await a.database()
       if ((await a.current()).id !== before.id) throw new Error("正式站已有其他更新，请重新预览后发布")
       publishing = true
       result.production = await a.publish()

@@ -126,10 +126,20 @@ async function database() {
   const dir = resolve(root, "../backup/database")
   await mkdir(dir, { recursive: true })
   const file = join(dir, `production-${stamp()}.sql`)
-  console.log("正在单独备份正式数据库（只保存本机，不上传GitHub）…")
+  console.log("正在单独导出正式数据库（建议低峰使用；大库导出期间可能暂时影响数据库查询，只保存本机）…")
   await wr("d1", "export", config.productionDatabase, "--remote", `--output=${file}`)
   if ((await readFile(file)).length < 20) throw new Error("数据库备份为空，已停止")
   return file
+}
+async function checkpoint() {
+  console.log("正在记录正式数据库云端恢复点（不执行完整导出）…")
+  const data = JSON.parse(await wr("d1", "time-travel", "info", config.productionDatabase, "--json"))
+  if (!data.bookmark) throw new Error("未取得数据库恢复点，停止发布")
+  const result = { kind: "time-travel", databaseID: config.productionDatabaseID, bookmark: data.bookmark, createdAt: new Date().toISOString(), note: "恢复点有效期取决于Cloudflare账户方案；完整导出另在本机保存。" }
+  const dir = resolve(root, "../backup/database")
+  await mkdir(dir, { recursive: true })
+  await jsonFile(join(dir, `checkpoint-${stamp()}.json`), result)
+  return result
 }
 async function validateConfiguration() {
   const project = await api()
@@ -256,6 +266,8 @@ async function main() {
       console.log(JSON.stringify({ repository: config.repository, production: d, previewDatabaseIsolated: true }, null, 2))
     } else if (mode === "database") {
       console.log(`备份已保存：${await database()}`)
+    } else if (mode === "checkpoint") {
+      console.log(JSON.stringify(await checkpoint(), null, 2))
     } else if (mode === "rollback") {
       await chooseRollback()
     } else if (["preview", "publish"].includes(mode)) {
@@ -311,7 +323,7 @@ async function main() {
           return deploy(sha, config.previewBranch, deploymentDirectory)
         },
         smoke: d => smoke(d, expectedAsset),
-        database,
+        database: checkpoint,
         publish: async () => {
           await unchanged()
           await validateConfiguration()

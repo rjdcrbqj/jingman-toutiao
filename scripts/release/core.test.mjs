@@ -110,3 +110,10 @@ it("rollback menu only includes archived baseline or successful tool releases", 
   assert.equal(isManagedProduction({ ...d, environment: "preview" }, "baseline"), false)
   assert.equal(isManagedProduction({ ...d, latest_stage: { status: "failure" } }, "baseline"), false)
 })
+
+it("production receipt keeps the database recovery point", async () => {
+  const f = fixture()
+  f.a.database = async () => ({ kind: "time-travel", bookmark: "restore-point" })
+  const result = await releasePipeline(f.a, { mode: "publish", sha: "candidate" })
+  assert.equal(result.database.bookmark, "restore-point")
+})
