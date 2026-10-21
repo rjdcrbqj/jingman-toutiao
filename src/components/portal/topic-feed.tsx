@@ -1,4 +1,4 @@
-import type { SourceID, SourceResponse } from "@shared/types"
+import type { SourceID } from "@shared/types"
 import type { FeedEntry } from "@shared/portal"
 import type { Topic } from "@shared/topic"
 import type { TopicJob, TopicJobResult } from "@shared/topic-jobs"
@@ -9,28 +9,28 @@ import { runTopicJobs } from "@shared/topic-jobs"
 import { moveItem } from "@shared/portal-layout"
 import { searchProviders } from "@shared/topic-search"
 import type { SearchPlatform } from "@shared/topic-search"
-import type { WebSearchRequest } from "@shared/topic-web-search"
+import type { TopicSearchBatch, WebSearchRequest } from "@shared/topic-web-search"
+import { webReplyLabel, webSearchPayload } from "@shared/topic-web-search"
 import { NewsRow } from "./feed"
 import { SortableButton } from "./layout"
 import { useFocus } from "~/hooks/useFocus"
 
-async function getJSON(path: string, signal: AbortSignal): Promise<SourceResponse[]> {
+async function getJSON(path: string, signal: AbortSignal): Promise<TopicSearchBatch> {
   const response = await fetch(path, { signal })
   const data = await response.json()
   if (!response.ok) throw new Error(response.status === 429 ? "搜索较频繁，稍后可重试" : "暂时无法获取，仍可前往平台搜索")
   if (!Array.isArray(data.items) || !sources[data.id as SourceID] || !["success", "cache"].includes(data.status)) throw new Error("来源返回格式异常")
-  return [data]
+  return { responses: [data] }
 }
-async function getWebJSON(request: WebSearchRequest, signal: AbortSignal): Promise<SourceResponse[]> {
+async function getWebJSON(request: WebSearchRequest, signal: AbortSignal): Promise<TopicSearchBatch> {
   const response = await fetch("/api/topic-web-search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal })
   const data = await response.json()
   if (!response.ok) throw new Error(response.status === 429 ? "跨站搜索次数已达上限，请稍后再试" : response.status === 503 ? "跨站搜索尚未开通" : "跨站搜索暂不可用，请稍后重试")
-  if (!Array.isArray(data.responses) || !["success", "cache"].includes(data.status) || data.responses.some((r: SourceResponse) => !sources[r.id] || !Array.isArray(r.items))) throw new Error("跨站搜索返回格式异常")
-  return data.responses
+  return webSearchPayload(data)
 }
 export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topic, query: string, refresh: number, edit: () => void, change: (topic: Topic) => void }) {
   const [platform, setPlatform] = useState<SourceID | "all">("all")
-  const [results, setResults] = useState<Record<string, TopicJobResult<SourceResponse[]>>>({})
+  const [results, setResults] = useState<Record<string, TopicJobResult<TopicSearchBatch>>>({})
   const [total, setTotal] = useState(0)
   const [running, setRunning] = useState(false)
   const [termCount, setTermCount] = useState(2)
@@ -39,7 +39,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
   const [webConfig, setWebConfig] = useState<{ configured: boolean, dailyLimit: number } | null>()
   const [webTarget, setWebTarget] = useState<SourceID | "all">("all")
   const webEnabled = webConfig?.configured === true
-  const activeJobs = useRef<{ jobs: TopicJob<SourceResponse[]>[], controller: AbortController, fingerprint: string } | null>(null)
+  const activeJobs = useRef<{ jobs: TopicJob<TopicSearchBatch>[], controller: AbortController, fingerprint: string } | null>(null)
   const { isFocused, toggleFocus } = useFocus()
   const ids = topicSources(topic)
   const platformIds = topicPlatformIds(topic)
@@ -67,7 +67,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     setResults({})
     setRunning(true)
     const keywords = topic.include.slice(0, termCount)
-    const jobs: TopicJob<SourceResponse[]>[] = []
+    const jobs: TopicJob<TopicSearchBatch>[] = []
     if (webEnabled) {
       for (const keyword of keywords) {
         jobs.push({ key: `web:${keyword}`, run: signal => getWebJSON({ q: keyword, period: topic.period, sort: topic.sort, platforms: webTarget === "all" || !platformIds.includes(webTarget) ? platformIds : [webTarget] }, signal) })
@@ -93,13 +93,14 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     })
     return () => controller.abort()
   }, [fingerprint, refresh, termCount, includeExisting, webEnabled, webTarget])
-  const responses = Object.values(results).flatMap(r => r.status === "success" ? r.value : [])
+  const responses = Object.values(results).flatMap(r => r.status === "success" ? r.value.responses : [])
   const matched = filterTopicEntries(mergeTopicEntries(responses, platform), topic)
   const textMatches = (e: FeedEntry) => !query.trim() || `${e.item.title} ${e.item.extra?.hover ?? ""} ${sources[e.sourceId].name}`.toLowerCase().includes(query.trim().toLowerCase())
   const known = matched.known.filter(textMatches)
   const unknown = matched.unknown.filter(textMatches)
   const webResults = Object.entries(results).filter(([key]) => key.startsWith("web:"))
-  const urlsFor = (prefix: string) => new Set(Object.entries(results).flatMap(([key, value]) => key.startsWith(prefix) && value.status === "success" ? value.value.flatMap(r => r.items.map(i => `${r.id}:${i.url}`)) : []))
+  const webCached = webResults.some(([, r]) => r.status === "success" && r.value.web?.status === "cache")
+  const urlsFor = (prefix: string) => new Set(Object.entries(results).flatMap(([key, value]) => key.startsWith(prefix) && value.status === "success" ? value.value.responses.flatMap(r => r.items.map(i => `${r.id}:${i.url}`)) : []))
   const searchURLs = urlsFor("search:")
   const webURLs = urlsFor("web:")
   const row = (entry: FeedEntry, index: number) => {
@@ -172,11 +173,12 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         </div>
         <div className="topic-web-search" aria-label="跨站搜索服务">
           <strong>跨站搜索 · 博查网页索引</strong>
-          <p role="status">{webConfig === undefined ? "正在检查服务状态" : webConfig === null ? "跨站搜索服务状态暂不可用，站内搜索仍可使用" : !webEnabled ? "跨站搜索尚未开通，站内搜索仍可使用" : `${searchProgressLabel(webResults.map(([, r]) => r), Math.min(termCount, topic.include.length))} · ${webTarget === "all" ? "搜索主题所选平台范围" : `仅搜索${sources[webTarget].name}`}`}</p>
+          <p role="status">{webConfig === undefined ? "正在检查服务状态" : webConfig === null ? "跨站搜索服务状态暂不可用，站内搜索仍可使用" : !webEnabled ? "跨站搜索尚未开通，站内搜索仍可使用" : `${webCached ? "本次跨站查询未全部成功，部分结果使用旧缓存" : searchProgressLabel(webResults.map(([, r]) => r), Math.min(termCount, topic.include.length))} · ${webTarget === "all" ? "搜索主题所选平台范围" : `仅搜索${sources[webTarget].name}`}`}</p>
           <p>搜索已收录的公开页面，每词最多50条；不等于完整站内搜索，也不保证每个平台都有结果。可单独搜索当前平台，或在主题设置中选择网站范围。</p>
           {webEnabled && platform !== "all" && <button type="button" className="topic-retry" disabled={running || webTarget === platform} onClick={() => setWebTarget(platform)}>跨站搜索当前平台</button>}
           {webEnabled && webTarget !== "all" && <button type="button" className="topic-retry" disabled={running} onClick={() => setWebTarget("all")}>恢复主题搜索范围</button>}
           {webResults.map(([key, r]) => r.status === "error" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${r.message}`}</p> : null)}
+          {webResults.map(([key, r]) => r.status === "success" && r.value.web?.status === "cache" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${webReplyLabel(r.value.web)}`}</p> : null)}
         </div>
         <p>站内搜索已接入AMZ123、华尔街见闻文章及GitHub项目；百度资讯搜索受限时会提示。微博、知乎的官方站内搜索待配置，与跨站网页索引分开显示。</p>
         <p>每个网站每个词先搜索前20条，再按排除词、时间和排序整理；不代表全站全部结果。</p>
@@ -217,8 +219,8 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
               const rows = Object.entries(results).filter(([key, r]) => key.startsWith("source:") && key.substring(7) in sources && sources[key.substring(7) as SourceID].name === name && r)
               const provider = (Object.keys(searchProviders) as SearchPlatform[]).find(key => searchProviders[key].name === name)
               const searches = provider ? Object.entries(results).filter(([key]) => key.startsWith(`search:${provider}:`)) : []
-              const cached = searches.some(([, r]) => r.status === "success" && r.value.some(v => v.status === "cache"))
-              const webCount = webResults.flatMap(([, r]) => r.status === "success" ? r.value : []).filter(r => sources[r.id].name === name).reduce((n, r) => n + r.items.length, 0)
+              const cached = searches.some(([, r]) => r.status === "success" && r.value.responses.some(v => v.status === "cache"))
+              const webCount = webResults.flatMap(([, r]) => r.status === "success" ? r.value.responses : []).filter(r => sources[r.id].name === name).reduce((n, r) => n + r.items.length, 0)
               const link = platformSearchLink(id, topic.include[0])
               return (
                 <div key={id}>

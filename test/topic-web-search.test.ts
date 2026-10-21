@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { createDatabase } from "db0"
 import sqlite from "db0/connectors/better-sqlite3"
 import { describe, expect, it } from "vitest"
-import { validateWebSearch, webSearchDomains } from "../shared/topic-web-search"
+import { validateWebSearch, webReplyLabel, webResultSource, webSearchDomains, webSearchPayload } from "../shared/topic-web-search"
 import { createWebSearchService, createWebSearchStore, dailySearchLimit, parseWebSearch } from "../server/search/web-search"
 
 const now = Date.parse("2026-10-21T09:00:00Z")
@@ -15,6 +15,17 @@ const fixture = { code: 200, data: { webPages: { value: [
 const deps = () => ({ key: "test-key", secret: "test-secret", dailyLimit: 100, now: () => now, getCache: async () => undefined, setCache: async () => {}, takeQuota: async () => true, fetchSearch: async () => JSON.stringify(fixture) })
 
 describe("跨站网页搜索", () => {
+  it("百度和贴吧同时选择时优先最具体域名，保持贴吧来源", () => {
+    expect(webResultSource(new URL("https://tieba.baidu.com/p/123"), ["baidu", "tieba"])).toBe("tieba")
+  })
+  it("空缓存失败回退的状态和原时间传到前端，不冒充搜索成功", () => {
+    const reply = { provider: "bocha", status: "cache", responses: [], updatedTime: now, notice: "跨站搜索暂不可用，显示此前索引缓存" }
+    const batch = webSearchPayload(reply)
+    expect(batch.web).toMatchObject({ status: "cache", updatedTime: now, notice: reply.notice })
+    expect(webReplyLabel(batch.web!)).toContain("暂不可用")
+    expect(webReplyLabel(batch.web!)).toContain("缓存获取于")
+    expect(webReplyLabel(batch.web!)).not.toContain("已自动搜索")
+  })
   it("按已注册平台生成域名，不允许任意网址和未知平台", () => {
     const req = validateWebSearch(input)
     expect(webSearchDomains(req.platforms)).toContain("bilibili.com")
