@@ -72,7 +72,8 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
   const searchURLs = new Set(Object.entries(results).flatMap(([key, value]) => key.startsWith("search:") && value.status === "success" ? value.value.items.map(i => `${value.value.id}:${i.url}`) : []))
   const row = (entry: FeedEntry, index: number) => {
     const search = searchURLs.has(`${entry.sourceId}:${entry.item.url}`)
-    return <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} contextLabel={search ? "主题搜索" : "现有资讯匹配"} timeOverride={topicEntryTime(entry, search)} />
+    const subtitle = search ? Object.values(searchProviders).find(p => p.name === sources[entry.sourceId].name)?.label : undefined
+    return <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} contextLabel={search ? "主题搜索" : "现有资讯匹配"} timeOverride={topicEntryTime(entry, search)} subtitleOverride={subtitle} />
   }
   const failedCount = Object.values(results).filter(r => r.status === "error").length
   const retryFailed = () => {

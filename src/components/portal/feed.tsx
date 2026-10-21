@@ -19,7 +19,7 @@ export function SourceIcon({ id, className = "" }: { id: SourceID, className?: s
   )
 }
 
-function NewsThumbnail({ entry }: { entry: FeedEntry }) {
+function NewsThumbnail({ entry, caption = "热点直达" }: { entry: FeedEntry, caption?: string }) {
   const image = articleImage(entry.item)
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -32,7 +32,7 @@ function NewsThumbnail({ entry }: { entry: FeedEntry }) {
       <div className="thumbnail-source">
         <SourceIcon id={entry.sourceId} />
         <span>{sources[entry.sourceId].name}</span>
-        <span className="thumbnail-caption">热点直达</span>
+        <span className="thumbnail-caption">{caption}</span>
       </div>
       {image && !failed && (
         <img
@@ -52,7 +52,7 @@ function NewsThumbnail({ entry }: { entry: FeedEntry }) {
   )
 }
 
-export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOverride }: { entry: FeedEntry, index: number, followed: boolean, onFollow: () => void, contextLabel?: string, timeOverride?: string }) {
+export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOverride, subtitleOverride }: { entry: FeedEntry, index: number, followed: boolean, onFollow: () => void, contextLabel?: string, timeOverride?: string, subtitleOverride?: string }) {
   const { recordReading } = useAccount()
   const record = () => {
     void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })
@@ -73,12 +73,12 @@ export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOv
           if (event.button === 1) record()
         }}
       >
-        <NewsThumbnail entry={entry} />
+        <NewsThumbnail entry={entry} caption={subtitleOverride ? "搜索结果" : undefined} />
         <div className="news-copy">
           <div className="news-source">
             <SourceIcon id={entry.sourceId} />
             <span>{source.name}</span>
-            {source.title && <span className="source-subtitle">{source.title}</span>}
+            {(subtitleOverride ?? source.title) && <span className="source-subtitle">{subtitleOverride ?? source.title}</span>}
           </div>
           <h2>{entry.item.title}</h2>
           {summary && <p className="news-summary">{summary}</p>}
