@@ -4,7 +4,7 @@ import type { Topic } from "@shared/topic"
 import type { TopicJob, TopicJobResult } from "@shared/topic-jobs"
 import { useEffect, useRef, useState } from "react"
 import { sources } from "@shared/sources"
-import { filterTopicEntries, mergeTopicEntries, platformSearchLink, searchProgressLabel, topicEntryTime, topicPlatformIds, topicSources } from "@shared/topic"
+import { filterTopicEntries, mergeTopicEntries, platformSearchLink, searchProgressLabel, topicEntryTime, topicPlatformIds, topicPlatformsWithContent, topicSources, topicTextMatches } from "@shared/topic"
 import { runTopicJobs } from "@shared/topic-jobs"
 import { moveItem } from "@shared/portal-layout"
 import { searchProviders } from "@shared/topic-search"
@@ -94,10 +94,15 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     return () => controller.abort()
   }, [fingerprint, refresh, termCount, includeExisting, webEnabled, webTarget])
   const responses = Object.values(results).flatMap(r => r.status === "success" ? r.value.responses : [])
-  const matched = filterTopicEntries(mergeTopicEntries(responses, platform), topic)
-  const textMatches = (e: FeedEntry) => !query.trim() || `${e.item.title} ${e.item.extra?.hover ?? ""} ${sources[e.sourceId].name}`.toLowerCase().includes(query.trim().toLowerCase())
-  const known = matched.known.filter(textMatches)
-  const unknown = matched.unknown.filter(textMatches)
+  const now = Date.now()
+  const visiblePlatformIds = topicPlatformsWithContent(responses, topic, query, now)
+  const activePlatform = platform === "all" || visiblePlatformIds.includes(platform) ? platform : "all"
+  useEffect(() => {
+    if (platform !== activePlatform) setPlatform(activePlatform)
+  }, [platform, activePlatform])
+  const matched = filterTopicEntries(mergeTopicEntries(responses, activePlatform), topic, now)
+  const known = matched.known.filter(entry => topicTextMatches(entry, query))
+  const unknown = matched.unknown.filter(entry => topicTextMatches(entry, query))
   const webResults = Object.entries(results).filter(([key]) => key.startsWith("web:"))
   const webCached = webResults.some(([, r]) => r.status === "success" && r.value.web?.status === "cache")
   const urlsFor = (prefix: string) => new Set(Object.entries(results).flatMap(([key, value]) => key.startsWith(prefix) && value.status === "success" ? value.value.responses.flatMap(r => r.items.map(i => `${r.id}:${i.url}`)) : []))
@@ -124,15 +129,15 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     <section className="topic-feed" aria-label="个性化主题内容">
       <div className="platform-toolbar">
         <div className="platform-filters" aria-label="主题平台筛选">
-          <button type="button" className={`all-platforms${platform === "all" ? " active" : ""}`} onClick={() => setPlatform("all")}>全部平台</button>
+          <button type="button" className={`all-platforms${activePlatform === "all" ? " active" : ""}`} onClick={() => setPlatform("all")}>全部平台</button>
           <div className="platform-bar" aria-label="可滚动主题平台列表">
-            {platformIds.map(id => (
+            {visiblePlatformIds.map(id => (
               <SortableButton
                 key={id}
                 id={id}
                 group={`topic-${topic.id}`}
-                items={platformIds}
-                active={platform === id}
+                items={visiblePlatformIds}
+                active={activePlatform === id}
                 onClick={() => {
                   setPlatform(id)
                   setVisible(20)
@@ -175,7 +180,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
           <strong>跨站搜索 · 博查网页索引</strong>
           <p role="status">{webConfig === undefined ? "正在检查服务状态" : webConfig === null ? "跨站搜索服务状态暂不可用，站内搜索仍可使用" : !webEnabled ? "跨站搜索尚未开通，站内搜索仍可使用" : `${webCached ? "本次跨站查询未全部成功，部分结果使用旧缓存" : searchProgressLabel(webResults.map(([, r]) => r), Math.min(termCount, topic.include.length))} · ${webTarget === "all" ? "搜索主题所选平台范围" : `仅搜索${sources[webTarget].name}`}`}</p>
           <p>搜索已收录的公开页面，每词最多50条；不等于完整站内搜索，也不保证每个平台都有结果。可单独搜索当前平台，或在主题设置中选择网站范围。</p>
-          {webEnabled && platform !== "all" && <button type="button" className="topic-retry" disabled={running || webTarget === platform} onClick={() => setWebTarget(platform)}>跨站搜索当前平台</button>}
+          {webEnabled && activePlatform !== "all" && <button type="button" className="topic-retry" disabled={running || webTarget === activePlatform} onClick={() => setWebTarget(activePlatform)}>跨站搜索当前平台</button>}
           {webEnabled && webTarget !== "all" && <button type="button" className="topic-retry" disabled={running} onClick={() => setWebTarget("all")}>恢复主题搜索范围</button>}
           {webResults.map(([key, r]) => r.status === "error" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${r.message}`}</p> : null)}
           {webResults.map(([key, r]) => r.status === "success" && r.value.web?.status === "cache" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${webReplyLabel(r.value.web)}`}</p> : null)}
@@ -283,7 +288,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         {!known.length && !unknown.length && (
           <div className="feed-empty">
             <h3>{running ? "正在查找相关内容" : "暂未找到匹配内容"}</h3>
-            <p>{platform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[platform].name) && !webEnabled ? "该平台的站内搜索尚未接入，跨站搜索待开通；可打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
+            <p>{activePlatform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[activePlatform].name) && !webEnabled ? "该平台的站内搜索尚未接入，跨站搜索待开通；可打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
             <button type="button" className="primary-button" onClick={edit}>调整主题</button>
           </div>
         )}

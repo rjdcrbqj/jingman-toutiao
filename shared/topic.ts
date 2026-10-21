@@ -111,6 +111,16 @@ export function filterTopicEntries(entries: FeedEntry[], topic: Topic, now = Dat
   else filtered.sort((a, b) => include.reduce((n, t) => n + Number(keywordMatches(b.item.title.toLowerCase(), t)) - Number(keywordMatches(a.item.title.toLowerCase(), t)), 0))
   return { known: filtered.filter(e => publicationTime(e.item.pubDate)), unknown: filtered.filter(e => !publicationTime(e.item.pubDate)) }
 }
+export function topicTextMatches(entry: FeedEntry, query: string): boolean {
+  return !query.trim() || `${entry.item.title} ${entry.item.extra?.hover ?? ""} ${sources[entry.sourceId].name}`.toLowerCase().includes(query.trim().toLowerCase())
+}
+export function topicPlatformsWithContent(responses: readonly SourceResponse[], topic: Topic, query = "", now = Date.now()): SourceID[] {
+  return topicPlatformIds(topic).filter((id) => {
+    // Filter before deduplication so a shared article can keep both platforms visible.
+    const matched = filterTopicEntries(mergeTopicEntries(responses, id), topic, now)
+    return [...matched.known, ...matched.unknown].some(entry => topicTextMatches(entry, query))
+  })
+}
 export function platformSearchLink(id: SourceID, keyword: string): string | undefined {
   const word = encodeURIComponent(keyword)
   const name = sources[id].name

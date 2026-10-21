@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { filterTopicEntries, mergeTopicEntries, platformSearchLink, readTopics, searchProgressLabel, topicEntryTime, topicPlatforms, topicSources, validateTopicSettings, writeTopics } from "../shared/topic"
+import { filterTopicEntries, mergeTopicEntries, platformSearchLink, readTopics, searchProgressLabel, topicEntryTime, topicPlatforms, topicPlatformsWithContent, topicSources, validateTopicSettings, writeTopics } from "../shared/topic"
 import type { Topic } from "../shared/topic"
 import type { FeedEntry } from "../shared/portal"
 import type { SourceResponse } from "../shared/types"
@@ -8,6 +8,38 @@ const topic: Topic = { id: "topic-one", name: "跨境电商", include: ["Temu", 
 const now = Date.parse("2026-10-21T08:00:00Z")
 const entry = (title: string, pubDate?: number): FeedEntry => ({ key: title, sourceId: "baidu", item: { id: title, title, url: `https://example.com/${encodeURIComponent(title)}`, pubDate }, updatedTime: now, cached: false })
 describe("个性化主题", () => {
+  it("顶部平台只保留符合当前主题的内容，顺序和保存的选择不变", () => {
+    const selected: Topic = { ...topic, scope: "selected", platforms: ["weibo", "baidu", "ithome"] }
+    const responses: SourceResponse[] = [
+      { id: "weibo", status: "success", updatedTime: now, items: [entry("跨境新规", now).item] },
+      { id: "baidu", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
+      { id: "ithome", status: "success", updatedTime: now, items: [entry("其他新闻", now).item] },
+    ]
+    expect(topicPlatformsWithContent(responses, selected, "", now)).toEqual(["weibo", "baidu"])
+    expect(selected.platforms).toEqual(["weibo", "baidu", "ithome"])
+    expect(topicPlatformsWithContent([], selected, "", now)).toEqual([])
+  })
+  it("已排除和超出时间范围的内容不能保留空平台，未知日期仍算内容", () => {
+    const responses: SourceResponse[] = [
+      { id: "weibo", status: "success", updatedTime: now, items: [entry("跨境培训", now).item] },
+      { id: "ithome", status: "success", updatedTime: now, items: [entry("跨境旧闻", now - 8 * 86400000).item] },
+      { id: "baidu", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
+    ]
+    expect(topicPlatformsWithContent(responses, topic, "", now)).toEqual(["baidu"])
+  })
+  it("共享原文不导致另一个有内容的平台被全部平台去重隐藏", () => {
+    const item = entry("跨境消息", now).item
+    const responses: SourceResponse[] = ["weibo", "baidu"].map(id => ({ id: id as "weibo" | "baidu", status: "success", updatedTime: now, items: [item] }))
+    expect(topicPlatformsWithContent(responses, topic, "", now).sort()).toEqual(["baidu", "weibo"])
+  })
+  it("顶部搜索框筛选后，只显示仍有匹配内容的平台", () => {
+    const responses: SourceResponse[] = [
+      { id: "weibo", status: "success", updatedTime: now, items: [entry("跨境新规", now).item] },
+      { id: "baidu", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
+    ]
+    expect(topicPlatformsWithContent(responses, topic, "百科", now)).toEqual(["baidu"])
+    expect(topicPlatformsWithContent(responses, topic, "不存在的内容", now)).toEqual([])
+  })
   it("同一原文被多平台收录时，各平台筛选均可看到；全部平台只显示一次", () => {
     const item = entry("跨境消息", now).item
     const responses: SourceResponse[] = [{ id: "ithome", status: "success", updatedTime: now, items: [item] }, { id: "v2ex-share", status: "success", updatedTime: now, items: [item] }]
