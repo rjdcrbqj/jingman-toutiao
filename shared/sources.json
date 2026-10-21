@@ -1,4 +1,35 @@
 {
+  "xiaoyuzhou": {
+    "redirect": "xiaoyuzhou-ai",
+    "name": "小宇宙",
+    "type": "realtime",
+    "desc": "十字路口Crossing、硅谷101的公开最新单集；按发布时间排序，非官方热榜。",
+    "column": "tech",
+    "home": "https://www.xiaoyuzhoufm.com/",
+    "color": "blue",
+    "interval": 1800000,
+    "title": "AI播客"
+  },
+  "xiaoyuzhou-ai": {
+    "name": "小宇宙",
+    "type": "realtime",
+    "desc": "十字路口Crossing、硅谷101的公开最新单集；按发布时间排序，非官方热榜。",
+    "column": "tech",
+    "home": "https://www.xiaoyuzhoufm.com/",
+    "color": "blue",
+    "interval": 1800000,
+    "title": "AI播客"
+  },
+  "xiaoyuzhou-crossborder": {
+    "name": "小宇宙",
+    "type": "realtime",
+    "desc": "跨境电商独立站新人宝典的公开最新单集；按发布时间排序，非官方热榜。",
+    "column": "finance",
+    "home": "https://www.xiaoyuzhoufm.com/",
+    "color": "blue",
+    "interval": 1800000,
+    "title": "跨境电商播客"
+  },
   "amz123": {
     "title": "跨境快讯",
     "name": "AMZ123",

@@ -294,7 +294,7 @@ async function main() {
           console.log("正在检查类型、发布保护与功能回归…")
           await command(process.execPath, ["--test", "scripts/release/core.test.mjs"], { live: true })
           await pn("run", "typecheck")
-          await pn("exec", "vitest", "run", ...tests, "test/portal.test.ts", "test/amz123.test.ts", "test/nowcoder.test.ts")
+          await pn("exec", "vitest", "run", ...tests, "test/portal.test.ts", "test/amz123.test.ts", "test/nowcoder.test.ts", "test/xiaoyuzhou.test.ts")
         },
         build: async () => {
           console.log("正在生成正式构建包…")

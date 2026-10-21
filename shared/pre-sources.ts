@@ -13,6 +13,25 @@ const Time = {
 }
 
 export const originSources = {
+  "xiaoyuzhou": {
+    name: "小宇宙",
+    home: "https://www.xiaoyuzhoufm.com/",
+    color: "blue",
+    type: "realtime",
+    interval: Time.Common,
+    sub: {
+      ai: {
+        title: "AI播客",
+        column: "tech",
+        desc: "十字路口Crossing、硅谷101的公开最新单集；按发布时间排序，非官方热榜。",
+      },
+      crossborder: {
+        title: "跨境电商播客",
+        column: "finance",
+        desc: "跨境电商独立站新人宝典的公开最新单集；按发布时间排序，非官方热榜。",
+      },
+    },
+  },
   "amz123": {
     name: "AMZ123",
     title: "跨境快讯",
