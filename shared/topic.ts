@@ -66,7 +66,7 @@ export function topicSources(topic: Topic): SourceID[] {
   return validSources.filter(id => names.includes(sources[id].name))
 }
 export function topicPlatformIds(topic: Topic): SourceID[] {
-  return topic.scope === "all" ? topicPlatforms.map(p => p.id) : topic.platforms
+  return topic.scope === "all" ? [...topic.platforms, ...topicPlatforms.filter(p => !topic.platforms.includes(p.id)).map(p => p.id)] : topic.platforms
 }
 export function publicationTime(value: number | string | undefined): number {
   const time = typeof value === "number" ? value : value ? Date.parse(value) : 0

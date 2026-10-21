@@ -52,7 +52,7 @@ function NewsThumbnail({ entry }: { entry: FeedEntry }) {
   )
 }
 
-export function NewsRow({ entry, index, followed, onFollow }: { entry: FeedEntry, index: number, followed: boolean, onFollow: () => void }) {
+export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOverride }: { entry: FeedEntry, index: number, followed: boolean, onFollow: () => void, contextLabel?: string, timeOverride?: string }) {
   const { recordReading } = useAccount()
   const record = () => {
     void recordReading({ sourceId: entry.sourceId, title: entry.item.title, url: entry.item.url })
@@ -84,7 +84,8 @@ export function NewsRow({ entry, index, followed, onFollow }: { entry: FeedEntry
           {summary && <p className="news-summary">{summary}</p>}
           <div className="news-meta">
             <span>{({ china: "国内", world: "国际", tech: "科技", finance: "财经", sports: "体育" } as Record<string, string>)[source.column ?? ""] ?? "热点"}</span>
-            <span>{published ? `${published} 发布` : `${timeLabel(entry.updatedTime)} 更新`}</span>
+            <span>{timeOverride ?? (published ? `${published} 发布` : `${timeLabel(entry.updatedTime)} 更新`)}</span>
+            {contextLabel && <span>{contextLabel}</span>}
             {entry.cached && <span className="cache-label">缓存内容</span>}
             <span className="read-original">
               阅读原文

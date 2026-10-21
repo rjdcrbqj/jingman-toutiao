@@ -237,6 +237,35 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .layout-actions > .primary-button { color: white; }
 .layout-actions > .layout-delete { color: #ef6a6a; }
 .layout-error { color: #ef6a6a; font-size: 12px; margin-top: 12px; }
+.column-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+.column-choice button { border: 1px solid var(--portal-line); border-radius: 10px; padding: 22px 16px; text-align: left; background: var(--portal-hover); }
+.column-choice strong, .column-choice span { display: block; }
+.column-choice strong { color: var(--portal-accent); margin-bottom: 8px; }
+.column-choice span { color: var(--portal-muted); font-size: 12px; line-height: 1.8; }
+.topic-field { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; color: var(--portal-muted); font-size: 12px; min-width: 0; }
+.topic-field .dialog-search { width: 100%; margin-bottom: 0; }
+.topic-field textarea { resize: vertical; min-height: 64px; line-height: 1.7; }
+.topic-field select { padding: 10px; border: 1px solid var(--portal-line); border-radius: 8px; background: var(--portal-bg); color: var(--portal-text); min-width: 0; }
+.topic-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.topic-dialog .dialog-description { margin-block: 15px; }
+.topic-choices { height: 200px; margin-top: 10px; }
+.topic-capabilities { border: 1px solid var(--portal-line); background: var(--portal-panel); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; color: var(--portal-muted); font-size: 12px; line-height: 1.9; }
+.topic-capabilities details { margin-top: 8px; }
+.topic-capabilities summary { cursor: pointer; color: var(--portal-accent); }
+.topic-platform-status { display: grid; gap: 8px; max-height: 260px; overflow-y: auto; padding-top: 12px; }
+.topic-platform-status > div { display: flex; flex-wrap: wrap; gap: 5px 14px; border-bottom: 1px solid var(--portal-line); padding-bottom: 6px; }
+.topic-platform-status strong { color: var(--portal-text); min-width: 80px; font-weight: 500; }
+.topic-platform-status a { color: var(--portal-accent); }
+.topic-results { width: 100%; min-width: 0; }
+.topic-unknown { border-top: 1px solid var(--portal-line); padding-top: 18px; }
+.topic-unknown > h3 { font-size: 15px; }
+.topic-unknown > p { margin-top: 7px; color: var(--portal-muted); font-size: 11px; }
+@media (max-width: 760px) {
+  .column-choice { grid-template-columns: 1fr; }
+  .topic-options { grid-template-columns: 1fr; gap: 0; }
+  .topic-capabilities { padding: 12px; font-size: 11px; }
+  .topic-platform-status > div { display: grid; gap: 2px; }
+}
 @media (max-width: 760px) {
   .sidebar-nav { overflow-y: hidden; padding-bottom: 9px; }
   .custom-sidebar { display: contents; border: 0; }
