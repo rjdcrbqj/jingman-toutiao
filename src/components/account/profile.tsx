@@ -51,7 +51,7 @@ export function Profile() {
         )}
         {account.guestImportAvailable && (
           <div className="account-import">
-            <p>此账号尚未保存偏好。可将当前浏览器的游客关注和主题导入一次。</p>
+            <p>此账号尚未保存偏好。可将当前浏览器的游客关注、主题和自定义设置导入一次。</p>
             <button
               type="button"
               className="account-secondary"

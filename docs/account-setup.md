@@ -64,9 +64,9 @@
 
 ## 数据库迁移、发布与回退
 
-迁移文件为 `migrations/0001_accounts.sql`、`0002_phone_challenge_label.sql`，只增加账号表/索引及脱敏标签，不改新闻 `cache` 表。`0002` 的原始 `ALTER TABLE` **不能反复手工执行**；用 Wrangler 迁移跟踪表判断待执行项。
+迁移文件为 `migrations/0001_accounts.sql`、`0002_phone_challenge_label.sql`、`0003_portal_layout.sql`，只增加账号表/索引、脱敏标签及自定义布局字段，不改新闻 `cache` 表。`0002`、`0003` 的原始 `ALTER TABLE` **不能反复手工执行**；用 Wrangler 迁移跟踪表判断待执行项。已有账号偏好缺少layout时沿用默认布局；用户明确保存后才写入新字段，旧代码可忽略该字段。
 
-预览已通过两项迁移，重复调用迁移工具返回 `No migrations to apply`。后续操作先核对配置和目标，再查看迁移状态。例如（下列是交接操作说明，本次文档整理未执行远程命令）：
+预览已通过三项迁移。后续操作先核对配置和目标，再查看迁移状态。例如（下列是交接操作说明，不应用到未核对的目标）：
 
 ```powershell
 pnpm.cmd exec wrangler d1 migrations list jingman-accounts-preview --env preview --remote

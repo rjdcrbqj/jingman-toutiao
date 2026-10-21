@@ -1,0 +1,104 @@
+import { readFileSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+import { createDatabase } from "db0"
+import sqlite from "db0/connectors/better-sqlite3"
+import { emptyLayout, layoutSources, moveItem, rebaseLayout, validateLayout } from "../shared/portal-layout"
+import { validatePreferencesPatch } from "../shared/account"
+import { GUEST_PREFERENCES_KEY, readGuestPreferences, saveGuestPreferences } from "../shared/account-client-state"
+import { AccountStore } from "../server/account/store"
+import type { CustomModule, PortalLayout } from "../shared/portal-layout"
+import type { AccountPreferences } from "../shared/account"
+
+describe("自定义平台与栏目", () => {
+  it("移动微博到百度前面，保留其他平台的顺序且不改变输入", () => {
+    const ids = ["baidu", "weibo", "ithome"]
+    expect(moveItem(ids, "weibo", "baidu")).toEqual(["weibo", "baidu", "ithome"])
+    expect(moveItem(ids, "baidu", "ithome", "after")).toEqual(["weibo", "ithome", "baidu"])
+    expect(moveItem(ids, "missing", "baidu")).toEqual(ids)
+    expect(moveItem(ids, "baidu", "baidu")).toEqual(ids)
+    expect(ids).toEqual(["baidu", "weibo", "ithome"])
+  })
+  it("每个栏目单独保存选择与排序，允许明确清空和恢复默认", () => {
+    const l: PortalLayout = { ...emptyLayout(), views: { china: ["weibo", "baidu"], tech: [] } }
+    expect(layoutSources("china", ["baidu", "weibo"], l)).toEqual(["weibo", "baidu"])
+    expect(layoutSources("tech", ["ithome"], l)).toEqual([])
+    expect(layoutSources("finance", ["amz123"], l)).toEqual(["amz123"])
+  })
+  it("接受命名栏目与活动栏目，并使用深复制", () => {
+    const input = { version: 1, views: { hottest: ["weibo", "baidu"] }, modules: [{ id: "module-ai", name: " AIhot ", sources: ["aihot"] }], activeModule: "module-ai" }
+    const layout = validateLayout(input)
+    expect(layout.modules[0].name).toBe("AIhot")
+    input.modules[0].sources.push("baidu")
+    expect(layout.modules[0].sources).toEqual(["aihot"])
+    expect(validatePreferencesPatch({ layout })).toEqual({ layout })
+  })
+  it.each([
+    null,
+    [],
+    { ...emptyLayout(), version: 2 },
+    { ...emptyLayout(), views: { constructor: ["baidu"] } },
+    { ...emptyLayout(), views: { china: ["unknown"] } },
+    { ...emptyLayout(), views: { china: ["weibo", "weibo"] } },
+    { ...emptyLayout(), views: { china: Array.from({ length: 25 }, () => "weibo") } },
+    { ...emptyLayout(), activeModule: "module-missing" },
+    { ...emptyLayout(), modules: [{ id: "../x", name: "test", sources: ["aihot"] }] },
+    { ...emptyLayout(), modules: [{ id: "module-a", name: " ", sources: ["aihot"] }] },
+    { ...emptyLayout(), modules: [{ id: "module-a", name: "x".repeat(25), sources: ["aihot"] }] },
+    { ...emptyLayout(), modules: [{ id: "module-a", name: "test", sources: [] }] },
+    { ...emptyLayout(), modules: [{ id: "module-a", name: "test", sources: ["constructor"] }] },
+    { ...emptyLayout(), modules: Array.from({ length: 13 }, (_, i) => ({ id: `module-${i}`, name: String(i), sources: ["aihot"] })) },
+    { ...emptyLayout(), modules: [{ id: "module-a", name: "AI", sources: ["aihot"] }, { id: "module-a", name: "AI2", sources: ["aihot"] }] },
+    { ...emptyLayout(), modules: [{ id: "module-a", name: "AI", sources: ["aihot"] }, { id: "module-b", name: " ai ", sources: ["aihot"] }] },
+  ].map(input => ({ input })))("拒绝畸形、无效或过大的布局 %j", ({ input }) => expect(() => validateLayout(input)).toThrow())
+  it("发生冲突时只修改本次操作的栏目，保留另一设备新增的模块", () => {
+    const before = emptyLayout()
+    const fresh: PortalLayout = { ...emptyLayout(), views: { tech: ["ithome"] }, modules: [{ id: "module-commerce", name: "跨境电商", sources: ["amz123"] }] }
+    const changed: PortalLayout = { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] } }
+    expect(rebaseLayout(before, changed, fresh)).toEqual({ ...fresh, views: { ...fresh.views, ...changed.views } })
+  })
+  it("删掉明确删除的模块，保留远端新增和未修改的模块字段", () => {
+    const a: CustomModule = { id: "module-a", name: "旧名", sources: ["aihot"] }
+    const b: CustomModule = { id: "module-b", name: "跨境电商", sources: ["amz123"] }
+    const before = { ...emptyLayout(), modules: [a, b] }
+    const local: PortalLayout = { ...emptyLayout(), modules: [{ ...a, sources: ["aihot", "ithome"] }] }
+    const fresh: PortalLayout = { ...emptyLayout(), modules: [{ ...a, name: "远端改名" }, b, { id: "module-c", name: "新闻", sources: ["baidu"] }] }
+    expect(rebaseLayout(before, local, fresh).modules).toEqual([{ ...local.modules[0], name: "远端改名" }, fresh.modules[2]])
+  })
+  it("刷新游客设置后仍保留布局，旧版游客设置继续兼容", () => {
+    const map = new Map()
+    const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => map.set(k, v), removeItem: (k: string) => map.delete(k) }
+    const p: AccountPreferences = { focus: [], theme: "dark", column: "hottest", layout: { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] } } }
+    saveGuestPreferences(storage, p)
+    expect(readGuestPreferences(storage)).toEqual(p)
+    storage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify({ focus: ["baidu"], theme: "light", column: "tech" }))
+    expect(readGuestPreferences(storage)).toEqual({ focus: ["baidu"], theme: "light", column: "tech" })
+  })
+  it("两设备同时新增同名栏目时保留两个模块，并给冲突名称加后缀", () => {
+    const before = emptyLayout()
+    const local: PortalLayout = { ...emptyLayout(), modules: [{ id: "module-a", name: "AI", sources: ["aihot"] }] }
+    const fresh: PortalLayout = { ...emptyLayout(), modules: [{ id: "module-b", name: "AI", sources: ["ithome"] }] }
+    const merged = rebaseLayout(before, local, fresh)
+    expect(merged.modules).toHaveLength(2)
+    expect(merged.modules.find(m => m.id === "module-b")?.name).toBe("AI")
+    expect(new Set(merged.modules.map(m => m.name)).size).toBe(2)
+  })
+  it("sQLite隔离不同账号、CAS冲突不覆盖布局，迁移不改原偏好和cache", async () => {
+    const db = createDatabase(sqlite({ name: ":memory:" }))
+    try {
+      await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))
+      await db.exec("CREATE TABLE cache (id TEXT PRIMARY KEY, data TEXT); INSERT INTO cache VALUES ('baidu', 'kept')")
+      const store = new AccountStore(db)
+      await store.createAccount("a")
+      await store.createAccount("b")
+      await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
+      expect((await store.getPreferences("a"))?.preferences).toEqual({ focus: [], theme: "auto", column: "hottest" })
+      const layout: PortalLayout = { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] } }
+      expect((await store.updatePreferences("a", 0, { layout }))?.preferences.layout).toEqual(layout)
+      expect(await store.updatePreferences("a", 0, { layout: emptyLayout() })).toBeNull()
+      expect((await store.getPreferences("b"))?.preferences.layout).toBeUndefined()
+      expect(await store.get("SELECT data FROM cache WHERE id = 'baidu'")).toEqual({ data: "kept" })
+    } finally {
+      await db.dispose()
+    }
+  })
+})

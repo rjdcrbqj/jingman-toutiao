@@ -21,6 +21,8 @@ afterEach(async () => {
 
 async function migrate() {
   await db.exec(readFileSync(migrationPath, "utf8"))
+  const fields = await db.prepare("PRAGMA table_info(account_preferences)").all() as { name: string }[]
+  if (!fields.some(field => field.name === "layout")) await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
 }
 
 function reading(requestId: string, url = "https://news.example/article") {

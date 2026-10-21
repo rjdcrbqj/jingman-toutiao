@@ -19,6 +19,7 @@ export interface SQLResult<T = Record<string, unknown>> {
 }
 
 interface PreferenceRow {
+  layout: string | null
   focus: string
   theme: AccountPreferences["theme"]
   column_id: AccountPreferences["column"]
@@ -51,7 +52,7 @@ interface D1Instance {
 
 function preferences(row: PreferenceRow | null): PreferencesSnapshot | null {
   if (!row) return null
-  return { preferences: { focus: JSON.parse(row.focus), theme: row.theme, column: row.column_id }, version: row.version }
+  return { preferences: { focus: JSON.parse(row.focus), theme: row.theme, column: row.column_id, ...(row.layout ? { layout: validatePreferencesPatch({ layout: JSON.parse(row.layout) }).layout } : {}) }, version: row.version }
 }
 
 /** 服务层负责从会话识别 accountId；SQL 帮助方法仅供可信服务端代码调用。 */
@@ -113,15 +114,15 @@ export class AccountStore {
   }
 
   async getPreferences(accountId: string): Promise<PreferencesSnapshot | null> {
-    return preferences(await this.get<PreferenceRow>("SELECT focus, theme, column_id, version FROM account_preferences WHERE account_id = ?", [accountId]))
+    return preferences(await this.get<PreferenceRow>("SELECT focus, theme, column_id, layout, version FROM account_preferences WHERE account_id = ?", [accountId]))
   }
 
   async updatePreferences(accountId: string, version: number, patch: Partial<AccountPreferences>, now = Date.now()): Promise<PreferencesSnapshot | null> {
     const input = validatePreferencesPatch(patch)
     if (!Number.isSafeInteger(version) || version < 0) throw new Error("无效的偏好版本")
     return preferences(await this.get<PreferenceRow>(`UPDATE account_preferences
-      SET focus = COALESCE(?, focus), theme = COALESCE(?, theme), column_id = COALESCE(?, column_id), version = version + 1, updated_at = ?
-      WHERE account_id = ? AND version = ? RETURNING focus, theme, column_id, version`, [input.focus ? JSON.stringify(input.focus) : null, input.theme ?? null, input.column ?? null, now, accountId, version]))
+      SET focus = COALESCE(?, focus), theme = COALESCE(?, theme), column_id = COALESCE(?, column_id), layout = COALESCE(?, layout), version = version + 1, updated_at = ?
+      WHERE account_id = ? AND version = ? RETURNING focus, theme, column_id, layout, version`, [input.focus ? JSON.stringify(input.focus) : null, input.theme ?? null, input.column ?? null, input.layout ? JSON.stringify(input.layout) : null, now, accountId, version]))
   }
 
   async getHistory(accountId: string): Promise<HistorySnapshot | null> {

@@ -71,7 +71,7 @@ export function AccountStatus() {
 }
 
 export function AccountPrivacy() {
-  return <p className="account-privacy">游客关注和主题仅保存在此浏览器；登录后保存至账号。本站使用安全 Cookie 维持会话；手机号通过服务端带密钥的 HMAC 摘要匹配，仅持久保存脱敏号码，不保存完整手机号明文。短信由腾讯云发送，安全验证由 Cloudflare Turnstile 提供；微信授权由微信官方提供，本站保存授权身份标识。登录后最多保存200条原文点击（来源、标题、网址和服务器点击时间），可单条删除或清空。验证码仅用于本次验证。</p>
+  return <p className="account-privacy">游客关注、主题和自定义设置仅保存在此浏览器；登录后保存至账号。本站使用安全 Cookie 维持会话；手机号通过服务端带密钥的 HMAC 摘要匹配，仅持久保存脱敏号码，不保存完整手机号明文。短信由腾讯云发送，安全验证由 Cloudflare Turnstile 提供；微信授权由微信官方提供，本站保存授权身份标识。登录后最多保存200条原文点击（来源、标题、网址和服务器点击时间），可单条删除或清空。验证码仅用于本次验证。</p>
 }
 
 export function AccountDialog() {

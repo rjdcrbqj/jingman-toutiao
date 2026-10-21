@@ -52,6 +52,7 @@ function cookieOf(response: Response) {
 beforeEach(async () => {
   db = createDatabase(sqlite({ name: ":memory:" }))
   await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))
+  await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
   store = new AccountStore(db)
   await store.createAccount("account-a", 100)
   now = 1_800_000_000_000

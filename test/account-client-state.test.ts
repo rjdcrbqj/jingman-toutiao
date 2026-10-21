@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { AccountPreferences, HistorySnapshot, PreferencesSnapshot, ReadingInput } from "../shared/account"
 import { AccountClientController, AccountRequestError, ColumnRestoration, clearLegacyAccountStorage, createAccountRequest, readGuestPreferences, rebasePreferenceIntent, saveGuestPreferences } from "../shared/account-client-state"
 import type { AccountRequest, AccountSession } from "../shared/account-client-state"
+import { emptyLayout } from "../shared/portal-layout"
 
 const guest: AccountPreferences = { focus: ["baidu"], theme: "dark", column: "tech" }
 const defaults: AccountPreferences = { focus: [], theme: "auto", column: "hottest" }
@@ -105,6 +106,22 @@ describe("account client lifecycle", () => {
   it("rebases explicit focus additions/removals, retaining another device's added source", () => {
     const fresh: PreferencesSnapshot = { version: 4, preferences: { focus: ["baidu", "zhihu"], theme: "light", column: "world" } }
     expect(rebasePreferenceIntent({ focus: ["baidu"], theme: "dark", column: "tech" }, { focus: ["v2ex"] }, fresh)).toEqual({ focus: ["zhihu", "v2ex"] })
+  })
+  it("retains explicit focus reordering and another device's newly followed source", () => {
+    const before: AccountPreferences = { ...defaults, focus: ["baidu", "weibo"] }
+    const fresh: PreferencesSnapshot = { version: 2, preferences: { ...defaults, focus: ["baidu", "weibo", "ithome"] } }
+    expect(rebasePreferenceIntent(before, { focus: ["weibo", "baidu"] }, fresh).focus).toEqual(["weibo", "baidu", "ithome"])
+  })
+  it("saves authenticated layouts across reload and restores guest layout on logout", async () => {
+    const layout = { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] as ("weibo" | "baidu")[] } }
+    const h = harness()
+    await h.client.initialize()
+    await h.client.updatePreferences({ layout })
+    await h.client.refreshSession()
+    expect(h.client.getSnapshot().preferences.layout).toEqual(layout)
+    expect(h.persisted).toEqual([])
+    await h.client.logout()
+    expect(h.client.getSnapshot().preferences.layout).toBeUndefined()
   })
   it("409 retries only explicit fields and combines two devices' separate focus additions", async () => {
     const h = harness({ focus: ["baidu"], theme: "auto", column: "hottest" })

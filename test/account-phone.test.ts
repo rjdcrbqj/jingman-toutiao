@@ -28,6 +28,7 @@ const input = { phone: "13800138000", turnstileToken: "valid", purpose: "login" 
 beforeEach(async () => {
   db = createDatabase(sqlite({ name: ":memory:" }))
   await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))
+  await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
   await db.exec(readFileSync("migrations/0002_phone_challenge_label.sql", "utf8"))
   store = new AccountStore(db)
   now = Date.UTC(2026, 9, 20, 4)

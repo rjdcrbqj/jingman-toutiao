@@ -1,13 +1,18 @@
 import type { ColumnID, SourceID } from "@shared/types"
 import { useEffect, useMemo, useState } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { useAtomValue } from "jotai"
 import { sources } from "@shared/sources"
 import { getViewSources, mergeNews, quickSources } from "@shared/portal"
+import type { PortalLayout } from "@shared/portal-layout"
+import { emptyLayout, layoutSources, moveItem, validateLayout } from "@shared/portal-layout"
 import { FeedSkeleton, NewsRow } from "./feed"
 import { usePortalNews } from "./use-news"
 import { Ranking, Timeline } from "./widgets"
 import { PortalDialog } from "./dialog"
+import { LayoutDialog, SortableButton } from "./layout"
+import type { LayoutEditor } from "./layout"
+import { useAccount } from "~/hooks/useAccount"
 import { useDark } from "~/hooks/useDark"
 import { useFocus } from "~/hooks/useFocus"
 import { focusSourcesAtom } from "~/atoms"
@@ -24,8 +29,17 @@ const navigation = [
   { id: "focus", label: "我的关注", icon: "i-ph:user-circle" },
 ] as const
 const titles: Record<ColumnID, string> = { hottest: "今日热点", realtime: "实时快讯", tech: "科技资讯", finance: "财经动态", china: "国内热点", world: "国际视野", focus: "我的关注", updated: "来源更新", sports: "体育资讯" }
+const defaultLayout = emptyLayout()
 
 export function Portal({ column }: { column: ColumnID }) {
+  const account = useAccount()
+  const navigate = useNavigate()
+  const layout = account.preferences.layout ?? defaultLayout
+  const canCustomize = account.status === "guest" || account.status === "authenticated"
+  const [editor, setEditor] = useState<LayoutEditor | null>(null)
+  const [notice, setNotice] = useState("")
+  const currentModule = column === "hottest" ? layout.modules.find(m => m.id === layout.activeModule) : undefined
+  const pageTitle = currentModule?.name ?? titles[column]
   const [platform, setPlatform] = useState<SourceID | "all">("all")
   const [query, setQuery] = useState("")
   const [ranking, setRanking] = useState<SourceID>("baidu")
@@ -34,7 +48,8 @@ export function Portal({ column }: { column: ColumnID }) {
   const focusSources = useAtomValue(focusSourcesAtom)
   const { isFocused, toggleFocus } = useFocus()
   const { isDark, toggleDark } = useDark()
-  const baseIds = useMemo(() => getViewSources(column, focusSources), [column, focusSources])
+  const defaults = useMemo(() => getViewSources(column, focusSources), [column, focusSources])
+  const baseIds = useMemo(() => currentModule ? currentModule.sources : column === "focus" ? defaults : layoutSources(column, defaults, layout), [column, defaults, layout, currentModule])
   const feedIds = platform === "all" ? baseIds : [platform]
   const requestIds = [...new Set([...feedIds, ranking, ...quickSources])]
   const { byId, refreshing, refresh, refreshSource } = usePortalNews(requestIds)
@@ -47,8 +62,33 @@ export function Portal({ column }: { column: ColumnID }) {
   const tabs = platform !== "all" && !baseIds.includes(platform) ? [platform, ...baseIds] : baseIds
   const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric" })
   useEffect(() => {
-    document.title = `京漫头条 · ${titles[column]}`
-  }, [column])
+    document.title = `京漫头条 · ${pageTitle}`
+  }, [pageTitle])
+  useEffect(() => {
+    setEditor(null)
+  }, [account.user?.account.id])
+  const saveLayout = (next: PortalLayout) => {
+    if (!canCustomize) return
+    void account.updatePreferences({ layout: validateLayout(next) })
+    setNotice("自定义设置已保存")
+  }
+  const clearModule = () => {
+    if (!layout.activeModule || !canCustomize) return
+    const next = { ...layout }
+    delete next.activeModule
+    saveLayout(next)
+  }
+  const movePlatform = (from: string, to: string, edge: "before" | "after") => {
+    const order = moveItem(baseIds, from as SourceID, to as SourceID, edge)
+    if (column === "focus") {
+      void account.updatePreferences({ focus: order })
+      setNotice("关注平台顺序已保存")
+      return
+    }
+    saveLayout(currentModule
+      ? { ...layout, modules: layout.modules.map(m => m.id === currentModule.id ? { ...m, sources: order } : m) }
+      : { ...layout, views: { ...layout.views, [column]: order } })
+  }
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark)
   }, [isDark])
@@ -60,7 +100,7 @@ export function Portal({ column }: { column: ColumnID }) {
     <div className="portal-shell">
       <a href="#news-content" className="skip-link">跳到资讯内容</a>
       <aside className="portal-sidebar">
-        <Link to="/" className="portal-brand" aria-label="京漫头条首页">
+        <Link to="/" className="portal-brand" aria-label="京漫头条首页" onClick={clearModule}>
           <img src="/icon.svg" alt="" />
           <span>
             <strong>京漫头条</strong>
@@ -69,12 +109,48 @@ export function Portal({ column }: { column: ColumnID }) {
         </Link>
         <nav aria-label="主导航" className="sidebar-nav">
           {navigation.map(item => (
-            <Link key={item.id} to="/c/$column" params={{ column: item.id }} className={`sidebar-link ${column === item.id ? "active" : ""}`} aria-current={column === item.id ? "page" : undefined}>
+            <Link key={item.id} to="/c/$column" params={{ column: item.id }} onClick={clearModule} className={`sidebar-link ${column === item.id && !currentModule ? "active" : ""}`} aria-current={column === item.id && !currentModule ? "page" : undefined}>
               <span className={item.icon} aria-hidden="true" />
               <span>{item.label}</span>
               {item.id === "focus" && focusSources.length > 0 && <small>{focusSources.length}</small>}
             </Link>
           ))}
+          <div className="custom-sidebar">
+            {layout.modules.length > 0 && <p className="custom-sidebar-title">我的栏目</p>}
+            {layout.modules.map(module => (
+              <div className="custom-sidebar-row" key={module.id}>
+                <SortableButton
+                  id={module.id}
+                  group="sidebar-modules"
+                  items={layout.modules.map(m => m.id)}
+                  className="sidebar-link"
+                  vertical
+                  enabled={canCustomize}
+                  active={currentModule?.id === module.id}
+                  onMove={(from, to, edge) => {
+                    const order = moveItem(layout.modules.map(m => m.id), from, to, edge)
+                    saveLayout({ ...layout, modules: order.map(id => layout.modules.find(m => m.id === id)!) })
+                  }}
+                  onClick={() => {
+                    if (!canCustomize) return
+                    void account.updatePreferences({ column: "hottest", layout: { ...layout, activeModule: module.id } })
+                    setPlatform("all")
+                    setQuery("")
+                    setVisible(20)
+                    void navigate({ to: "/c/$column", params: { column: "hottest" } })
+                  }}
+                >
+                  <span className="i-ph:squares-four" aria-hidden="true" />
+                  <span>{module.name}</span>
+                </SortableButton>
+                <button type="button" className="module-edit icon-button" disabled={!canCustomize} aria-label={`编辑${module.name}栏目`} onClick={() => setEditor({ kind: "module", id: module.id })}><span className="i-ph:pencil-simple" /></button>
+              </div>
+            ))}
+            <button type="button" className="sidebar-link add-module" disabled={!canCustomize || layout.modules.length >= 12} onClick={() => setEditor({ kind: "module" })}>
+              <span className="i-ph:plus-circle" aria-hidden="true" />
+              <span>添加栏目</span>
+            </button>
+          </div>
         </nav>
         <div className="sidebar-bottom">
           <button type="button" onClick={() => setDialog("sources")}>
@@ -96,7 +172,7 @@ export function Portal({ column }: { column: ColumnID }) {
       <div className="portal-main">
         <header className="portal-header">
           <div className="page-heading">
-            <h1>{titles[column]}</h1>
+            <h1>{pageTitle}</h1>
             <time>{date}</time>
           </div>
           <div className="header-actions">
@@ -121,16 +197,23 @@ export function Portal({ column }: { column: ColumnID }) {
         </header>
         <AccountStatus />
 
-        <div className="platform-bar" aria-label="平台筛选">
-          <button type="button" className={platform === "all" ? "active" : ""} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
-          {tabs.map(id => (
-            <button type="button" className={platform === id ? "active" : ""} key={id} aria-pressed={platform === id} onClick={() => setPlatform(id)}>
-              {sources[id].name}
-              {tabs.filter(other => sources[other].name === sources[id].name).length > 1 ? ` · ${sources[id].title ?? "资讯"}` : ""}
-            </button>
-          ))}
-          <button type="button" className="more-sources" aria-label="查看全部信息来源" onClick={() => setDialog("sources")}><span aria-hidden="true" className="i-ph:dots-three" /></button>
+        <div className="platform-toolbar">
+          <div className="platform-bar" aria-label="平台筛选">
+            <button type="button" className={platform === "all" ? "active" : ""} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
+            {tabs.map(id => (
+              <SortableButton id={id} group={`platforms-${currentModule?.id ?? column}`} items={baseIds} enabled={canCustomize && baseIds.includes(id)} key={id} active={platform === id} onMove={movePlatform} onClick={() => setPlatform(id)}>
+                {sources[id].name}
+                {tabs.filter(other => sources[other].name === sources[id].name).length > 1 ? ` · ${sources[id].title ?? "资讯"}` : ""}
+              </SortableButton>
+            ))}
+            <button type="button" className="more-sources" aria-label="查看全部信息来源" onClick={() => setDialog("sources")}><span aria-hidden="true" className="i-ph:dots-three" /></button>
+          </div>
+          <button type="button" className="customize-platforms" disabled={!canCustomize} onClick={() => setEditor(currentModule ? { kind: "module", id: currentModule.id } : { kind: "platforms" })}>
+            <span className="i-ph:sliders-horizontal" aria-hidden="true" />
+            管理平台
+          </button>
         </div>
+        <p className="layout-hint" role="status">{notice || "拖动平台调整顺序，选择你想看的内容"}</p>
 
         <div className="portal-content-grid">
           <main className="portal-panel feed-panel" id="news-content" tabIndex={-1}>
@@ -167,17 +250,17 @@ export function Portal({ column }: { column: ColumnID }) {
                     <div className="feed-empty">
                       <span className={column === "focus" && !baseIds.length ? "i-ph:star" : "i-ph:newspaper"} aria-hidden="true" />
                       <h3>{query.trim() ? "没有找到匹配的资讯" : column === "focus" && !baseIds.length ? "从关注感兴趣的平台开始" : "这些来源暂时没有可用内容"}</h3>
-                      <p>{query.trim() ? "搜索范围为当前已加载的资讯与平台，可尝试其他关键词。" : column === "focus" && !baseIds.length ? "点亮新闻旁的星标，或在信息来源中添加关注。" : "上游平台可能正在调整或限制访问，稍后可以重试。"}</p>
+                      <p>{query.trim() ? "搜索范围为当前已加载的资讯与平台，可尝试其他关键词。" : !baseIds.length ? "在管理平台中选择想看的来源，也可以恢复默认设置。" : "上游平台可能正在调整或限制访问，稍后可以重试。"}</p>
                       <button
                         className="primary-button"
                         type="button"
                         onClick={() => {
                           if (query.trim()) setQuery("")
-                          else if (column === "focus" && !baseIds.length) setDialog("sources")
+                          else if (!baseIds.length) setEditor(currentModule ? { kind: "module", id: currentModule.id } : { kind: "platforms" })
                           else void refresh()
                         }}
                       >
-                        {query.trim() ? "清除搜索" : column === "focus" && !baseIds.length ? "选择关注平台" : "重新获取"}
+                        {query.trim() ? "清除搜索" : !baseIds.length ? "选择平台" : "重新获取"}
                       </button>
                     </div>
                   )}
@@ -239,6 +322,26 @@ export function Portal({ column }: { column: ColumnID }) {
         </footer>
       </div>
       <AccountDialog />
+      {editor && canCustomize && (
+        <LayoutDialog
+          editor={editor}
+          layout={layout}
+          column={column}
+          defaults={defaults}
+          close={() => setEditor(null)}
+          save={(next) => {
+            if (column === "focus" && editor.kind === "platforms") {
+              void account.updatePreferences({ focus: next.views.focus ?? defaults })
+              setNotice("关注平台已保存")
+            } else {
+              saveLayout(next)
+            }
+            setEditor(null)
+            setPlatform("all")
+            setQuery("")
+          }}
+        />
+      )}
       {dialog && (
         <PortalDialog
           kind={dialog}

@@ -2,6 +2,7 @@ import type { AccountPreferences, HistorySnapshot, PreferencesSnapshot, ReadingI
 import { validatePreferencesPatch, validateReadingInput } from "./account"
 import type { ColumnID } from "./types"
 import { columns } from "./metadata"
+import { emptyLayout, rebaseLayout } from "./portal-layout"
 
 export interface PublicAccountConfig {
   enabled: boolean
@@ -47,10 +48,16 @@ export class AccountRequestError extends Error {
 /** Reapply the actual toggle intent, never the old device's entire source list. */
 export function rebasePreferenceIntent(before: AccountPreferences, patch: Partial<AccountPreferences>, fresh: PreferencesSnapshot): Partial<AccountPreferences> {
   const result = { ...patch }
+  if (patch.layout) result.layout = rebaseLayout(before.layout ?? emptyLayout(), patch.layout, fresh.preferences.layout ?? emptyLayout())
   if (patch.focus) {
     const removed = new Set(before.focus.filter(id => !patch.focus!.includes(id)))
     const added = patch.focus.filter(id => !before.focus.includes(id))
     result.focus = [...new Set([...fresh.preferences.focus.filter(id => !removed.has(id)), ...added])]
+    const beforeOrder = before.focus.filter(id => patch.focus!.includes(id))
+    const changedOrder = patch.focus.filter(id => before.focus.includes(id))
+    if (beforeOrder.join("\0") !== changedOrder.join("\0")) {
+      result.focus = [...patch.focus.filter(id => result.focus!.includes(id)), ...result.focus.filter(id => !patch.focus!.includes(id))]
+    }
   }
   return result
 }
@@ -78,11 +85,11 @@ interface ClientOptions {
   persistGuest?: (preferences: AccountPreferences) => void
   clearAccountCache?: () => void
 }
-const copy = (p: AccountPreferences): AccountPreferences => ({ ...p, focus: [...p.focus] })
+const copy = (p: AccountPreferences): AccountPreferences => structuredClone(p)
 const emptyHistory = (): HistorySnapshot => ({ historyVersion: 0, entries: [] })
 function pristine(snapshot?: PreferencesSnapshot): boolean {
   return !!snapshot && snapshot.version === 0 && snapshot.preferences.focus.length === 0
-    && snapshot.preferences.theme === "auto" && snapshot.preferences.column === "hottest"
+    && snapshot.preferences.theme === "auto" && snapshot.preferences.column === "hottest" && !snapshot.preferences.layout
 }
 
 /** In-memory only. Every account response belongs to one cancellable generation. */
@@ -273,7 +280,7 @@ export class AccountClientController {
 
   importGuest = async () => {
     if (!this.state.user || !this.state.guestImportAvailable || !pristine(this.cloud) || this.pending.length) return
-    this.pending.push({ before: copy(this.state.preferences), patch: { focus: [...this.guest.focus], theme: this.guest.theme }, guestImport: true })
+    this.pending.push({ before: copy(this.state.preferences), patch: { focus: [...this.guest.focus], theme: this.guest.theme, ...(this.guest.layout ? { layout: structuredClone(this.guest.layout) } : {}) }, guestImport: true })
     this.publish({ preferences: this.optimistic(), guestImportAvailable: false, syncStatus: "pending" })
     await this.flush()
   }

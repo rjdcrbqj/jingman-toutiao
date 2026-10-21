@@ -138,7 +138,7 @@ export function Login() {
   const { config } = useAccount()
   return (
     <>
-      <p className="dialog-description">登录后，在不同设备恢复关注、主题和阅读记录。</p>
+      <p className="dialog-description">登录后，在不同设备恢复关注、主题、自定义栏目和阅读记录。</p>
       {config?.methods.phone ? <PhoneLogin purpose="login" /> : <p className="account-muted">手机号登录尚未开通。</p>}
       {config?.methods.wechat ? <WechatLogin purpose="login" /> : <p className="account-muted">微信登录尚未开通。</p>}
     </>

@@ -35,7 +35,7 @@ const bindInput = { phone: "13900139000", turnstileToken: "valid", purpose: "bin
 
 beforeEach(async () => {
   db = createDatabase(sqlite({ name: ":memory:" }))
-  for (const file of ["0001_accounts.sql", "0002_phone_challenge_label.sql"]) await db.exec(readFileSync(`migrations/${file}`, "utf8"))
+  for (const file of ["0001_accounts.sql", "0002_phone_challenge_label.sql", "0003_portal_layout.sql"]) await db.exec(readFileSync(`migrations/${file}`, "utf8"))
   store = new AccountStore(db)
   now = Date.now()
   sessions = createAccountSessionService({ config, store: () => store, now: () => now })

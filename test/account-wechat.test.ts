@@ -56,6 +56,7 @@ beforeEach(async () => {
   now = Date.UTC(2026, 9, 20, 5)
   db = createDatabase(sqlite({ name: ":memory:" }))
   await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))
+  await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
   store = new AccountStore(db)
   exchange = vi.fn(async () => ({ openId: "open-id" }))
   sessions = createAccountSessionService({ config: () => config, store: () => store, now: () => now })

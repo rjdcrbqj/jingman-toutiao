@@ -21,6 +21,7 @@ let handler: ReturnType<typeof toWebHandler>
 beforeEach(async () => {
   db = createDatabase(sqlite({ name: ":memory:" }))
   await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))
+  await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
   store = new AccountStore(db)
   sessions = createAccountSessionService({ config, store: () => store })
   cookies = {}
@@ -45,6 +46,17 @@ function request(account = "account-a", method = "GET", body?: unknown, headers:
 }
 
 describe("preferences HTTP boundary with real sessions and SQLite", () => {
+  it("round-trips custom layout over authenticated HTTP and includes it in a CAS conflict snapshot", async () => {
+    const layout = { version: 1, views: { hottest: ["weibo", "baidu"] }, modules: [{ id: "module-ai", name: "AIhot", sources: ["aihot"] }] }
+    const saved = await request("account-a", "PATCH", { version: 0, patch: { layout } })
+    expect(saved.status).toBe(200)
+    expect((await saved.json() as PreferencesSnapshot).preferences.layout).toEqual(layout)
+    expect((await (await request("account-a")).json() as PreferencesSnapshot).preferences.layout).toEqual(layout)
+    expect((await (await request("account-b")).json() as PreferencesSnapshot).preferences.layout).toBeUndefined()
+    const stale = await request("account-a", "PATCH", { version: 0, patch: { theme: "dark" } })
+    expect(stale.status).toBe(409)
+    expect((await stale.json() as { data: { snapshot: PreferencesSnapshot } }).data.snapshot.preferences.layout).toEqual(layout)
+  })
   it("keeps A/B reads and writes independent and returns only their own snapshot", async () => {
     const a = await request("account-a", "PATCH", { version: 0, patch: { focus: ["baidu"], theme: "dark" } })
     expect(a.status).toBe(200)

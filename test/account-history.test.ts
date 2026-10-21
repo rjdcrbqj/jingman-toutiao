@@ -23,6 +23,7 @@ let now: number
 beforeEach(async () => {
   db = createDatabase(sqlite({ name: ":memory:" }))
   await db.exec(readFileSync("migrations/0001_accounts.sql", "utf8"))
+  await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
   store = new AccountStore(db)
   const sessions = createAccountSessionService({ config, store: () => store })
   cookies = {}

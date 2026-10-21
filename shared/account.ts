@@ -1,11 +1,14 @@
 import type { ColumnID, SourceID } from "./types"
 import { columns } from "./metadata"
 import { sources } from "./sources"
+import type { PortalLayout } from "./portal-layout"
+import { validateLayout } from "./portal-layout"
 
 export interface AccountPreferences {
   focus: SourceID[]
   theme: "dark" | "light" | "auto"
   column: ColumnID
+  layout?: PortalLayout
 }
 
 export interface PreferencesSnapshot {
@@ -38,8 +41,9 @@ function source(value: unknown): value is SourceID {
 }
 
 export function validatePreferencesPatch(value: unknown): Partial<AccountPreferences> {
-  const input = object(value, ["focus", "theme", "column"])
+  const input = object(value, ["focus", "theme", "column", "layout"])
   const result: Partial<AccountPreferences> = {}
+  if ("layout" in input) result.layout = validateLayout(input.layout)
   if ("focus" in input) {
     if (!Array.isArray(input.focus) || input.focus.length > 500 || !input.focus.every(source)
       || new Set(input.focus).size !== input.focus.length) {
