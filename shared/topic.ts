@@ -1,0 +1,100 @@
+import type { SourceID } from "./types"
+import type { FeedEntry } from "./portal"
+import { articleSummary } from "./portal"
+import { sources } from "./sources"
+
+export interface Topic {
+  id: string
+  name: string
+  include: string[]
+  exclude: string[]
+  scope: "all" | "selected"
+  platforms: SourceID[]
+  period: "24h" | "7d" | "30d" | "all"
+  sort: "relevance" | "latest"
+}
+export interface TopicSettings {
+  version: 1
+  topics: Topic[]
+  activeId?: string
+}
+export const TOPIC_KEY = "jingman-topic-settings-v1"
+const validSources = Object.keys(sources).filter(id => !sources[id as SourceID].redirect) as SourceID[]
+export const topicPlatforms = [...new Map(validSources.map(id => [sources[id].name, { id, name: sources[id].name }])).values()]
+  .map(p => ({ ...p, id: validSources.find(id => sources[id].name === p.name)! }))
+  .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+
+function object(value: unknown, keys: string[]): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(k => !keys.includes(k))) throw new Error("主题设置格式不正确")
+  return value as Record<string, unknown>
+}
+function terms(value: unknown, required: boolean): string[] {
+  if (!Array.isArray(value) || value.length > 20 || value.some(t => typeof t !== "string" || !t.trim() || t.trim().length > 40 || [...t].some(c => c.charCodeAt(0) < 32))) throw new Error("关键词最多20个，每个1至40字")
+  const result = (value as string[]).map(t => t.trim()).filter((t, i, all) => all.findIndex(s => s.toLowerCase() === t.toLowerCase()) === i)
+  if (required && !result.length) throw new Error("请填写至少一个包含词")
+  return result
+}
+export function validateTopicSettings(value: unknown): TopicSettings {
+  const data = object(value, ["version", "topics", "activeId"])
+  if (data.version !== 1 || !Array.isArray(data.topics) || data.topics.length > 12) throw new Error("最多添加12个主题")
+  const topics = data.topics.map((raw): Topic => {
+    const t = object(raw, ["id", "name", "include", "exclude", "scope", "platforms", "period", "sort"])
+    if (typeof t.id !== "string" || !/^topic-[\w-]{1,60}$/.test(t.id)) throw new Error("无效的主题标识")
+    if (typeof t.name !== "string" || !t.name.trim() || t.name.trim().length > 24 || [...t.name].some(c => c.charCodeAt(0) < 32)) throw new Error("主题名称请输入1至24字")
+    if (t.scope !== "all" && t.scope !== "selected") throw new Error("请选择平台范围")
+    if (!Array.isArray(t.platforms) || new Set(t.platforms).size !== t.platforms.length || t.platforms.some(id => !topicPlatforms.some(p => p.id === id)) || (t.scope === "selected" && !t.platforms.length)) throw new Error("请至少选择一个有效平台")
+    if (!["24h", "7d", "30d", "all"].includes(t.period as string) || !["relevance", "latest"].includes(t.sort as string)) throw new Error("时间或排序设置不正确")
+    return { id: t.id, name: t.name.trim(), include: terms(t.include, true), exclude: terms(t.exclude, false), scope: t.scope, platforms: [...t.platforms] as SourceID[], period: t.period as Topic["period"], sort: t.sort as Topic["sort"] }
+  })
+  if (new Set(topics.map(t => t.id)).size !== topics.length || new Set(topics.map(t => t.name.toLowerCase())).size !== topics.length) throw new Error("主题名称或标识已存在")
+  if (data.activeId !== undefined && !topics.some(t => t.id === data.activeId)) throw new Error("当前主题不存在")
+  return { version: 1, topics, ...(typeof data.activeId === "string" ? { activeId: data.activeId } : {}) }
+}
+export function readTopics(storage: Pick<Storage, "getItem">): TopicSettings {
+  try {
+    return validateTopicSettings(JSON.parse(storage.getItem(TOPIC_KEY) ?? "{\"version\":1,\"topics\":[]}"))
+  } catch {
+    return { version: 1, topics: [] }
+  }
+}
+export function writeTopics(storage: Pick<Storage, "setItem">, settings: TopicSettings): void {
+  storage.setItem(TOPIC_KEY, JSON.stringify(validateTopicSettings(settings)))
+}
+export function topicSources(topic: Topic): SourceID[] {
+  if (topic.scope === "all") return [...validSources]
+  const names = topic.platforms.map(id => sources[id].name)
+  return validSources.filter(id => names.includes(sources[id].name))
+}
+export function topicPlatformIds(topic: Topic): SourceID[] {
+  return topic.scope === "all" ? topicPlatforms.map(p => p.id) : topic.platforms
+}
+export function publicationTime(value: number | string | undefined): number {
+  const time = typeof value === "number" ? value : value ? Date.parse(value) : 0
+  return Number.isFinite(time) && time > 0 ? time : 0
+}
+export function filterTopicEntries(entries: FeedEntry[], topic: Topic, now = Date.now()): { known: FeedEntry[], unknown: FeedEntry[] } {
+  const duration = { "24h": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000, "all": Infinity }[topic.period]
+  const include = topic.include.map(t => t.toLowerCase())
+  const exclude = topic.exclude.map(t => t.toLowerCase())
+  const seen = new Set<string>()
+  const filtered = entries.filter((entry) => {
+    const text = `${entry.item.title} ${articleSummary(entry.item)}`.toLowerCase()
+    if (!include.some(t => text.includes(t)) || exclude.some(t => text.includes(t)) || seen.has(entry.item.url)) return false
+    const time = publicationTime(entry.item.pubDate)
+    if (time && (time < now - duration || time > now + 300000)) return false
+    seen.add(entry.item.url)
+    return true
+  })
+  if (topic.sort === "latest") filtered.sort((a, b) => publicationTime(b.item.pubDate) - publicationTime(a.item.pubDate))
+  else filtered.sort((a, b) => include.reduce((n, t) => n + Number(b.item.title.toLowerCase().includes(t)) - Number(a.item.title.toLowerCase().includes(t)), 0))
+  return { known: filtered.filter(e => publicationTime(e.item.pubDate)), unknown: filtered.filter(e => !publicationTime(e.item.pubDate)) }
+}
+export function platformSearchLink(id: SourceID, keyword: string): string | undefined {
+  const word = encodeURIComponent(keyword)
+  const name = sources[id].name
+  if (name === "微博") return `https://s.weibo.com/weibo?q=${word}`
+  if (name === "知乎") return `https://www.zhihu.com/search?type=content&q=${word}`
+  if (name === "哔哩哔哩") return `https://search.bilibili.com/all?keyword=${word}`
+  if (name === "百度热搜") return `https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&ie=utf-8&word=${word}`
+  return undefined
+}
