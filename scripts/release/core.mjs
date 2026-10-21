@@ -47,6 +47,12 @@ export function rollbackTarget(d, activeID, project) {
   return d
 }
 
+export function isManagedProduction(d, baselineID) {
+  const metadata = d.deployment_trigger?.metadata
+  return d.environment === "production" && d.latest_stage?.status === "success"
+    && (d.id === baselineID || (!!metadata?.commit_hash && metadata.commit_message === `Jingman release ${metadata.commit_hash.slice(0, 8)}`))
+}
+
 export function safeTrackedPaths(paths) {
   for (const file of paths) {
     if (/(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|wrangler\.toml|\.superpowers|secrets?|credentials?|backups?)(?:\/|$)/i.test(file) || /\.(?:pem|key|p12|pfx)$/i.test(file) || (/\.sql$/i.test(file) && !/^migrations\/[\w-]+\.sql$/.test(file)))

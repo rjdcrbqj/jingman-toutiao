@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path"
 import process from "node:process"
 import { createInterface } from "node:readline/promises"
 import { fileURLToPath } from "node:url"
-import { releasePipeline, rollbackTarget, safeTrackedPaths } from "./core.mjs"
+import { isManagedProduction, releasePipeline, rollbackTarget, safeTrackedPaths } from "./core.mjs"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const config = JSON.parse(await readFile(join(root, "release.config.json"), "utf8"))
@@ -198,7 +198,7 @@ async function chooseRollback() {
     list.push(...batch)
     if (batch.length < 25) break
   }
-  const choices = list.filter(d => d.id !== current.id && d.environment === "production" && d.latest_stage?.status === "success")
+  const choices = list.filter(d => d.id !== current.id && isManagedProduction(d, config.baseline.deploymentID))
   if (!choices.length) throw new Error("暂无可恢复的旧版")
   choices.forEach((d, i) => console.log(`${i + 1}. ${d.created_on}  ${d.id.slice(0, 8)}  ${(d.deployment_trigger?.metadata?.commit_hash || "").slice(0, 8)}`))
   const rl = createInterface({ input: process.stdin, output: process.stdout })

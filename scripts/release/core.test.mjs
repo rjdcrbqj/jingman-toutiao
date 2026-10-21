@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 // This tool deliberately uses Node's runner so release checks need no browser/test transforms.
 // eslint-disable-next-line test/no-import-node-test
 import { test as it } from "node:test"
-import { releasePipeline, rollbackTarget, safeTrackedPaths } from "./core.mjs"
+import { isManagedProduction, releasePipeline, rollbackTarget, safeTrackedPaths } from "./core.mjs"
 
 function fixture(fail = "") {
   const calls = []
@@ -100,4 +100,13 @@ it("rollback failure is explicitly reported and recorded", async () => {
   }
   await assert.rejects(releasePipeline(f.a, { mode: "publish", sha: "candidate" }), /恢复失败/)
   assert.ok(f.calls.includes("record"))
+})
+
+it("rollback menu only includes archived baseline or successful tool releases", () => {
+  const d = { id: "new", environment: "production", latest_stage: { status: "success" }, deployment_trigger: { metadata: { commit_hash: "1234567890", commit_message: "Jingman release 12345678" } } }
+  assert.equal(isManagedProduction(d, "baseline"), true)
+  assert.equal(isManagedProduction({ ...d, id: "baseline", deployment_trigger: undefined }, "baseline"), true)
+  assert.equal(isManagedProduction({ ...d, deployment_trigger: undefined }, "baseline"), false)
+  assert.equal(isManagedProduction({ ...d, environment: "preview" }, "baseline"), false)
+  assert.equal(isManagedProduction({ ...d, latest_stage: { status: "failure" } }, "baseline"), false)
 })
