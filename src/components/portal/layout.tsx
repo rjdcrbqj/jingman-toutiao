@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ColumnID, SourceID } from "@shared/types"
 import type { PortalLayout } from "@shared/portal-layout"
-import { layoutSources, modulePresets, moveItem, validateLayout } from "@shared/portal-layout"
+import { layoutSources, moveItem, validateLayout } from "@shared/portal-layout"
 import { sources } from "@shared/sources"
 import { SourceIcon } from "./feed"
 
@@ -133,23 +133,10 @@ export function LayoutDialog({ editor, layout, column, defaults, close, save }: 
         </div>
         <p className="dialog-description">勾选想看的平台；拖动已选平台调整顺序，也可用上移、下移按钮。最多24个平台。</p>
         {editor.kind === "module" && (
-          <>
-            {!existing && (
-              <div className="module-presets">
-                {modulePresets.map(preset => (
-                  <button key={preset.id} type="button" disabled={layout.modules.some(m => m.id === preset.id || m.name.toLowerCase() === preset.name.toLowerCase())} onClick={() => commit({ ...layout, modules: [...layout.modules, structuredClone(preset)] })}>
-                    <span className="i-ph:plus" />
-                    添加
-                    {preset.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            <label className="module-name-label">
-              栏目名称
-              <input autoFocus required maxLength={24} className="dialog-search" value={name} placeholder="例如：我的AI资讯" onChange={event => setName(event.target.value)} />
-            </label>
-          </>
+          <label className="module-name-label">
+            栏目名称
+            <input autoFocus required maxLength={24} className="dialog-search" value={name} placeholder="例如：我的AI资讯" onChange={event => setName(event.target.value)} />
+          </label>
         )}
         <div className="layout-picker">
           <section aria-label="可选平台">

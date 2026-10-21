@@ -13,10 +13,6 @@ export interface PortalLayout {
   modules: CustomModule[]
   activeModule?: string
 }
-export const modulePresets: CustomModule[] = [
-  { id: "module-aihot", name: "AIhot", sources: ["aihot"] },
-  { id: "module-crossborder", name: "跨境电商", sources: ["amz123"] },
-]
 export const emptyLayout = (): PortalLayout => ({ version: 1, views: {}, modules: [] })
 function record(v: unknown, keys: string[]): Record<string, unknown> {
   if (!v || typeof v !== "object" || Array.isArray(v) || Object.keys(v).some(k => !keys.includes(k))) throw new Error("自定义设置格式不正确")
