@@ -136,7 +136,7 @@ export function TopicDialog({ topic, settings, save, close }: { topic?: Topic, s
             </div>
           </section>
         )}
-        <p className="dialog-description">包含词任一匹配，排除词优先。每类最多20词；公开搜索每次处理前2个词，可继续搜索剩余词。微博、知乎自动搜索需官方接口配置；本次不收费开通。</p>
+        <p className="dialog-description">包含词任一匹配，排除词优先。每类最多20词；每次先搜索前2个词，可继续搜索剩余词。部分平台主动搜索仍受限制，具体状态会在主题页面显示。</p>
         {error && <p className="layout-error" role="alert">{error}</p>}
         <div className="layout-actions">
           {topic && <button type="button" className="layout-delete" onClick={() => commit(true)}>删除主题</button>}
