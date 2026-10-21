@@ -1,6 +1,16 @@
 import type { NewsItem } from "@shared/types"
 import * as cheerio from "cheerio"
 
+export function parseGithubSearch(json: string): NewsItem[] {
+  const data = JSON.parse(json)
+  if (!data || !Array.isArray(data.items)) throw new Error("GitHub搜索未返回有效结果")
+  return data.items.flatMap((raw: Record<string, unknown>) => {
+    if (typeof raw.full_name !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(raw.full_name) || raw.html_url !== `https://github.com/${raw.full_name}`) return []
+    const time = typeof raw.updated_at === "string" ? Date.parse(raw.updated_at) : 0
+    return [{ id: raw.full_name, title: raw.full_name, url: raw.html_url, ...(Number.isFinite(time) && time > 0 ? { pubDate: time } : {}), extra: { hover: typeof raw.description === "string" ? raw.description.slice(0, 200) : "", info: `项目更新 · ${typeof raw.stargazers_count === "number" ? raw.stargazers_count : 0} stars` } }]
+  }).slice(0, 20)
+}
+
 function searchTime(text: string, now: number): number | undefined {
   const relative = /^(\d+)\s*(分钟|小时|天)前$/.exec(text)
   if (relative) return now - Number(relative[1]) * ({ 分钟: 60000, 小时: 3600000, 天: 86400000 }[relative[2]] ?? 0)

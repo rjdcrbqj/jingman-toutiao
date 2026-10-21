@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { createDatabase } from "db0"
 import sqlite from "db0/connectors/better-sqlite3"
-import { parseBaiduSearch } from "../server/search/adapters"
+import { parseBaiduSearch, parseGithubSearch } from "../server/search/adapters"
 import { createSearchService, createSearchStore, searchCacheKey, validateSearchRequest } from "../server/search/service"
 import type { SearchReply } from "../shared/topic-search"
 
@@ -10,6 +10,13 @@ const now = Date.parse("2026-10-21T08:00:00Z")
 const html = `<title>百度资讯搜索_跨境</title><div id="content_left"><div tpl="news-normal"><h3><a href="https://example.com/a"><em>跨境</em> 新政</a></h3><span aria-label="发布于：2小时前">2小时前</span><span aria-label="摘要 新闻详情 摘要结束">新闻详情</span><span aria-label="新闻来源：原报社">原报社</span></div></div>`
 const request = { platform: "baidu", q: "跨境", period: "7d", sort: "latest" } as const
 describe("主题主动搜索", () => {
+  it("gitHub公共搜索输出项目名/链接/更新时间，不把项目更新当新闻发布", () => {
+    const data = { items: [{ full_name: "demo/crossborder", html_url: "https://github.com/demo/crossborder", description: "跨境电商工具", stargazers_count: 8, updated_at: "2026-10-21T07:00:00Z" }, { full_name: "bad/repo", html_url: "javascript:bad" }] }
+    const result = parseGithubSearch(JSON.stringify(data))
+    expect(result).toHaveLength(1)
+    expect(result[0].extra?.info).toContain("项目更新")
+    expect(() => parseGithubSearch("{\"message\":\"rate limit\"}")).toThrow()
+  })
   it("解析真实资讯结构，去标签，保留原始发布方和相对时间说明", () => {
     const item = parseBaiduSearch(html, now)[0]
     expect(item.title).toBe("跨境 新政")
