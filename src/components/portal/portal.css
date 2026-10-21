@@ -71,9 +71,9 @@ html:not(.dark) {
 .platform-bar::-webkit-scrollbar-track { background: var(--portal-hover); border-radius: 8px; }
 .platform-bar::-webkit-scrollbar-thumb { background: var(--portal-muted); border-radius: 8px; }
 .platform-bar::-webkit-scrollbar-thumb:hover { background: var(--portal-accent); }
-.platform-bar button { color: var(--portal-muted); padding: 7px 21px; border-radius: 8px; flex-shrink: 0; white-space: nowrap; font-size: 13px; transition: background .15s, color .15s; }
-.platform-bar button:hover { background: var(--portal-hover); color: var(--portal-text); }
-.platform-bar button.active { color: #161b1e; background: #ff7849; font-weight: 650; }
+.platform-bar button, .all-platforms { color: var(--portal-muted); padding: 7px 21px; border-radius: 8px; flex-shrink: 0; white-space: nowrap; font-size: 13px; transition: background .15s, color .15s; }
+.platform-bar button:hover, .all-platforms:hover { background: var(--portal-hover); color: var(--portal-text); }
+.platform-bar button.active, .all-platforms.active { color: #161b1e; background: #ff7849; font-weight: 650; }
 .platform-bar .more-sources { padding: 7px 12px; margin-left: auto; }
 .more-sources > span { display: block; width: 20px; height: 20px; }
 .portal-content-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); align-items: start; gap: 16px; }
@@ -194,10 +194,13 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .module-edit:hover { color: var(--portal-accent); }
 .sidebar-link.add-module { color: var(--portal-faint); font-size: 13px; }
 .platform-toolbar { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
-.platform-toolbar .platform-bar { flex: 1; min-width: 0; margin-bottom: 0; }
+.platform-filters { display: flex; align-items: flex-start; gap: 7px; flex: 1; min-width: 0; padding: 6px; background: var(--portal-panel); border-radius: 11px; }
+.platform-toolbar .platform-bar { flex: 1; min-width: 0; margin-bottom: 0; padding: 0; border-radius: 0; }
 .customize-platforms { display: flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 8px 14px; background: var(--portal-panel); border: 1px solid var(--portal-line); border-radius: 10px; color: var(--portal-muted); font-size: 12px; }
 .customize-platforms:hover { color: var(--portal-accent); border-color: var(--portal-accent); }
 .customize-platforms > span { width: 17px; height: 17px; }
+@media (max-width: 1250px) { .all-platforms { padding-inline: 16px; } }
+@media (max-width: 760px) { .platform-filters { gap: 4px; border-radius: 8px; } .all-platforms { font-size: 12px; padding: 6px 14px; border-radius: 5px; } }
 .layout-hint { color: var(--portal-faint); font-size: 10px; margin: 7px 1px 12px; min-height: 16px; }
 .sortable-button { position: relative; }
 .sortable-button[draggable=true] { cursor: grab; }

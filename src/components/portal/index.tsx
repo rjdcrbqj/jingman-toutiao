@@ -201,15 +201,17 @@ export function Portal({ column }: { column: ColumnID }) {
         <AccountStatus />
 
         <div className="platform-toolbar">
-          <div className="platform-bar" aria-label="平台筛选">
-            <button type="button" className={platform === "all" ? "active" : ""} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
-            {tabs.map(id => (
-              <SortableButton id={id} group={`platforms-${currentModule?.id ?? column}`} items={baseIds} enabled={canCustomize && baseIds.includes(id)} key={id} active={platform === id} onMove={movePlatform} onClick={() => setPlatform(id)}>
-                {sources[id].name}
-                {tabs.filter(other => sources[other].name === sources[id].name).length > 1 ? ` · ${sources[id].title ?? "资讯"}` : ""}
-              </SortableButton>
-            ))}
-            <button type="button" className="more-sources" aria-label="查看全部信息来源" onClick={() => setDialog("sources")}><span aria-hidden="true" className="i-ph:dots-three" /></button>
+          <div className="platform-filters" aria-label="平台筛选">
+            <button type="button" className={`all-platforms${platform === "all" ? " active" : ""}`} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
+            <div className="platform-bar" aria-label="可滚动平台列表">
+              {tabs.map(id => (
+                <SortableButton id={id} group={`platforms-${currentModule?.id ?? column}`} items={baseIds} enabled={canCustomize && baseIds.includes(id)} key={id} active={platform === id} onMove={movePlatform} onClick={() => setPlatform(id)}>
+                  {sources[id].name}
+                  {tabs.filter(other => sources[other].name === sources[id].name).length > 1 ? ` · ${sources[id].title ?? "资讯"}` : ""}
+                </SortableButton>
+              ))}
+              <button type="button" className="more-sources" aria-label="查看全部信息来源" onClick={() => setDialog("sources")}><span aria-hidden="true" className="i-ph:dots-three" /></button>
+            </div>
           </div>
           <button type="button" className="customize-platforms" disabled={!canCustomize} onClick={() => setEditor(currentModule ? { kind: "module", id: currentModule.id } : { kind: "platforms" })}>
             <span className="i-ph:sliders-horizontal" aria-hidden="true" />
