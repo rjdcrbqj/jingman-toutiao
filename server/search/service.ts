@@ -1,9 +1,10 @@
 import type { Database } from "db0"
-import type { SearchReply, SearchRequest } from "@shared/topic-search"
-import { searchProviders } from "@shared/topic-search"
+import type { RSSHubPlatform, SearchReply, SearchRequest } from "@shared/topic-search"
+import type { NewsItem } from "@shared/types"
+import { isRSSHubPlatform, searchProviders } from "@shared/topic-search"
 import { createError } from "h3"
 import { hmacDigest, sha256 } from "../account/security"
-import { parseAmzSearch, parseBaiduSearch, parseGithubSearch, parseWallstreetSearch } from "./adapters"
+import { parseAmzSearch, parseGithubSearch, parseWallstreetSearch } from "./adapters"
 
 export function validateSearchRequest(value: unknown): SearchRequest {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw createError({ statusCode: 400, message: "搜索参数不正确" })
@@ -15,7 +16,7 @@ export function validateSearchRequest(value: unknown): SearchRequest {
   return { platform: r.platform as SearchRequest["platform"], q: r.q.trim(), period: r.period as SearchRequest["period"], sort: r.sort as SearchRequest["sort"] }
 }
 export async function searchCacheKey(request: SearchRequest): Promise<string> {
-  return `topic-search:${await sha256(JSON.stringify([request.platform, request.q.toLowerCase(), request.period, request.sort]))}`
+  return `topic-search:${await sha256(JSON.stringify([request.platform, request.q.toLowerCase(), request.period, request.sort, ...(isRSSHubPlatform(request.platform) ? ["rsshub-v1"] : [])]))}`
 }
 export function createSearchStore(db: Database) {
   return {
@@ -43,12 +44,14 @@ interface SearchDependencies {
   setCache: (key: string, reply: SearchReply) => Promise<void>
   takeQuota: (key: string, now: number) => Promise<boolean>
   fetchPage: (url: string, options?: { method: "POST", body: Record<string, unknown> }) => Promise<string>
+  fetchRSSHub?: (platform: RSSHubPlatform, q: string) => Promise<NewsItem[]>
 }
 export function createSearchService(deps: SearchDependencies) {
   const pending = new Map<string, Promise<SearchReply>>()
   return async (input: unknown, client: string): Promise<SearchReply> => {
     const request = validateSearchRequest(input)
     if (!deps.secret) throw createError({ statusCode: 503, message: "主动搜索暂未配置，现有资讯筛选仍可使用" })
+    if (isRSSHubPlatform(request.platform) && !deps.fetchRSSHub) throw createError({ statusCode: 503, message: "订阅搜索尚未配置", data: { reason: "rsshub_unconfigured" } })
     const key = await searchCacheKey(request)
     const id = searchProviders[request.platform].id
     const cached = await deps.getCache(key, id)
@@ -60,17 +63,20 @@ export function createSearchService(deps: SearchDependencies) {
       const quotaKey = await hmacDigest(deps.secret, `topic:${client}:${Math.floor(now / 600000)}`)
       if (!await deps.takeQuota(quotaKey, now)) throw createError({ statusCode: 429, message: "搜索较频繁，请稍后再试" })
       try {
-        const url = new URL(({ github: "https://api.github.com/search/repositories", baidu: "https://www.baidu.com/s", amz123: "https://api.amz123.com/global_search/v1/web/search", wallstreetcn: "https://api-one-wscn.awtmt.com/apiv1/search/article" })[request.platform])
-        if (request.platform === "github") {
-          url.search = new URLSearchParams({ q: request.q, per_page: "20", ...(request.sort === "latest" ? { sort: "updated", order: "desc" } : {}) }).toString()
-        } else if (request.platform === "baidu") {
-          url.search = new URLSearchParams({ rtt: request.sort === "latest" ? "4" : "1", bsst: "1", cl: "2", tn: "news", ie: "utf-8", word: request.q }).toString()
-        } else if (request.platform === "wallstreetcn") {
-          url.search = new URLSearchParams({ query: request.q, cursor: "", limit: "20", vip_type: "" }).toString()
+        let items: NewsItem[]
+        if (isRSSHubPlatform(request.platform)) {
+          items = await deps.fetchRSSHub!(request.platform, request.q)
+        } else {
+          const url = new URL(({ github: "https://api.github.com/search/repositories", amz123: "https://api.amz123.com/global_search/v1/web/search", wallstreetcn: "https://api-one-wscn.awtmt.com/apiv1/search/article" })[request.platform])
+          if (request.platform === "github") {
+            url.search = new URLSearchParams({ q: request.q, per_page: "20", ...(request.sort === "latest" ? { sort: "updated", order: "desc" } : {}) }).toString()
+          } else if (request.platform === "wallstreetcn") {
+            url.search = new URLSearchParams({ query: request.q, cursor: "", limit: "20", vip_type: "" }).toString()
+          }
+          const options = request.platform === "amz123" ? { method: "POST" as const, body: { type: 1, keyword: request.q, page: { num: 1, size: 20, sort: { condition: "updated_at", order: -1 } } } } : undefined
+          const page = await deps.fetchPage(url.href, options)
+          items = request.platform === "github" ? parseGithubSearch(page) : request.platform === "amz123" ? parseAmzSearch(page, now) : parseWallstreetSearch(page, now)
         }
-        const options = request.platform === "amz123" ? { method: "POST" as const, body: { type: 1, keyword: request.q, page: { num: 1, size: 20, sort: { condition: "updated_at", order: -1 } } } } : undefined
-        const page = await deps.fetchPage(url.href, options)
-        const items = request.platform === "github" ? parseGithubSearch(page) : request.platform === "amz123" ? parseAmzSearch(page, now) : request.platform === "wallstreetcn" ? parseWallstreetSearch(page, now) : parseBaiduSearch(page, now)
         const reply: SearchReply = { id, status: "success", items, updatedTime: now }
         await deps.setCache(key, reply)
         return reply

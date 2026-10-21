@@ -18,7 +18,7 @@ import { useFocus } from "~/hooks/useFocus"
 async function getJSON(path: string, signal: AbortSignal): Promise<TopicSearchBatch> {
   const response = await fetch(path, { signal })
   const data = await response.json()
-  if (!response.ok) throw new Error(response.status === 429 ? "搜索较频繁，稍后可重试" : "暂时无法获取，仍可前往平台搜索")
+  if (!response.ok) throw new Error(data.data?.reason === "rsshub_unconfigured" ? "RSSHub搜索尚未配置，仍可前往平台搜索" : response.status === 429 ? "搜索较频繁，稍后可重试" : "暂时无法获取，仍可前往平台搜索")
   if (!Array.isArray(data.items) || !sources[data.id as SourceID] || !["success", "cache"].includes(data.status)) throw new Error("来源返回格式异常")
   return { responses: [data] }
 }
@@ -180,7 +180,8 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
           {webResults.map(([key, r]) => r.status === "error" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${r.message}`}</p> : null)}
           {webResults.map(([key, r]) => r.status === "success" && r.value.web?.status === "cache" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${webReplyLabel(r.value.web)}`}</p> : null)}
         </div>
-        <p>站内搜索已接入AMZ123、华尔街见闻文章及GitHub项目；百度资讯搜索受限时会提示。微博、知乎的官方站内搜索待配置，与跨站网页索引分开显示。</p>
+        <p>已接入AMZ123、华尔街见闻文章、GitHub项目，以及独立RSSHub提供的微博关键词、百度网页和贴吧帖子搜索。</p>
+        <p>百度返回网页结果，已过滤识别出的推广链接；缺少发布日期的内容单独列出。B站主动搜索尚未通过测试，知乎主动搜索待授权，仍可前往平台搜索。</p>
         <p>每个网站每个词先搜索前20条，再按排除词、时间和排序整理；不代表全站全部结果。</p>
         <p role="status">
           {running ? "正在分批获取" : "本轮获取结束"}
@@ -226,7 +227,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
                 <div key={id}>
                   <strong>{name}</strong>
                   <span>
-                    {provider ? `${searchProviders[provider].label} · ${searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length))}` : name === "微博" || name === "知乎" ? "主动搜索待官方授权" : "尚未接入主动搜索"}
+                    {provider ? `${searchProviders[provider].label} · ${searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length))}` : name === "知乎" ? "主动搜索待官方授权" : name === "哔哩哔哩" ? "主动搜索测试尚未通过" : "尚未接入主动搜索"}
                     {cached && " · 搜索缓存"}
                     {webEnabled && ` · 本轮跨站索引返回${webCount}条`}
                     {" "}

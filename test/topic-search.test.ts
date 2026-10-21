@@ -10,6 +10,10 @@ const now = Date.parse("2026-10-21T08:00:00Z")
 const html = `<title>百度资讯搜索_跨境</title><div id="content_left"><div tpl="news-normal"><h3><a href="https://example.com/a"><em>跨境</em> 新政</a></h3><span aria-label="发布于：2小时前">2小时前</span><span aria-label="摘要 新闻详情 摘要结束">新闻详情</span><span aria-label="新闻来源：原报社">原报社</span></div></div>`
 const request = { platform: "baidu", q: "跨境", period: "7d", sort: "latest" } as const
 describe("主题主动搜索", () => {
+  it("已验证的微博和贴吧可以主动搜索", () => {
+    expect(validateSearchRequest({ ...request, platform: "weibo" }).platform).toBe("weibo")
+    expect(validateSearchRequest({ ...request, platform: "tieba" }).platform).toBe("tieba")
+  })
   it("aMZ123主动搜索只接收文章原链、纯文本与真实发布时间", () => {
     const rows = [{ title: "<em>跨境电商</em> 新规", target_url: "https://www.amz123.com/t/news1", description: "<p>出口物流变化</p>", extra_data: { published_at: now / 1000, author: { name: "作者" } } }, { title: "坏链接", target_url: "https://evil.com/t/news1" }]
     const items = parseAmzSearch(JSON.stringify({ data: { rows } }), now)
@@ -86,6 +90,7 @@ describe("主题主动搜索", () => {
     expect(await store.takeQuota("hash", now + 600001)).toBe(true)
   })
   it("重复查询合并，成功缓存复用不再扣额度，上游失败保留原时间", async () => {
+    const directRequest = { ...request, platform: "github" } as const
     let saved: SearchReply | undefined
     let calls = 0
     let quotas = 0
@@ -99,23 +104,24 @@ describe("主题主动搜索", () => {
     }, fetchPage: async () => {
       calls++
       if (failed) throw new Error("403")
-      return html
+      return "{\"items\":[]}"
     } })
-    await Promise.all([search(request, "client"), search(request, "client")])
+    await Promise.all([search(directRequest, "client"), search(directRequest, "client")])
     expect(calls).toBe(1)
     expect(quotas).toBe(1)
-    await search(request, "client")
+    await search(directRequest, "client")
     expect(calls).toBe(1)
     clock += 1800001
     failed = true
-    const fallback = await search(request, "client")
+    const fallback = await search(directRequest, "client")
     expect(fallback.status).toBe("cache")
     expect(fallback.updatedTime).toBe(now)
   })
   it("缺少配置、限流和上游失效时明确失败", async () => {
+    const directRequest = { ...request, platform: "github" } as const
     const deps = { secret: "test", now: () => now, getCache: async () => undefined, setCache: async () => {}, takeQuota: async () => false, fetchPage: async () => html }
-    await expect(createSearchService({ ...deps, secret: "" })(request, "client")).rejects.toMatchObject({ statusCode: 503 })
-    await expect(createSearchService(deps)(request, "client")).rejects.toMatchObject({ statusCode: 429 })
-    await expect(createSearchService({ ...deps, takeQuota: async () => true, fetchPage: async () => "captcha" })(request, "client")).rejects.toThrow()
+    await expect(createSearchService({ ...deps, secret: "" })(directRequest, "client")).rejects.toMatchObject({ statusCode: 503 })
+    await expect(createSearchService(deps)(directRequest, "client")).rejects.toMatchObject({ statusCode: 429 })
+    await expect(createSearchService({ ...deps, takeQuota: async () => true, fetchPage: async () => "captcha" })(directRequest, "client")).rejects.toThrow()
   })
 })
