@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest"
 import { createRSSHubSearch, parseRSSHubSearch, rsshubSearchURL } from "../server/search/rsshub"
 import { createSearchService } from "../server/search/service"
+import { platformSearchLink } from "../shared/topic"
 
 const now = Date.parse("2026-10-21T11:00:00Z")
 const feed = (items: string) => `<?xml version="1.0"?><rss version="2.0"><channel><title>搜索</title>${items}</channel></rss>`
 const item = (title = "跨境电商", link = "https://weibo.com/123/Rabcd", date = "Wed, 21 Oct 2026 10:00:00 GMT") => `<item><title><![CDATA[${title}]]></title><link>${link.replaceAll("&", "&amp;")}</link><description><![CDATA[<p>出口物流<script>bad()</script>资讯</p>]]></description>${date ? `<pubDate>${date}</pubDate>` : ""}</item>`
 
 describe("rSSHub主题搜索", () => {
+  it("贴吧失败可打开站外搜索，百度站外入口对应网页搜索", () => {
+    const tieba = new URL(platformSearchLink("tieba", "跨境&电商")!)
+    expect(tieba.origin).toBe("https://tieba.baidu.com")
+    expect(tieba.pathname).toBe("/f/search/res")
+    expect(tieba.searchParams.get("qw")).toBe("跨境&电商")
+    const baidu = new URL(platformSearchLink("baidu", "跨境电商")!)
+    expect(baidu.searchParams.get("wd")).toBe("跨境电商")
+    expect(baidu.searchParams.has("tn")).toBe(false)
+  })
   it("固定自建实例与白名单路由，任意关键词不能改路径，签名不包含原始密钥", () => {
     const url = new URL(rsshubSearchURL("weibo", "跨境/电商?x=1&y=2", "test-secret"))
     expect(url.origin).toBe("https://jingman-rsshub-test.zhangxiao-studio-2026.workers.dev")
