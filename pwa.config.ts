@@ -38,6 +38,8 @@ const pwaOption: Partial<VitePWAOptions> = {
     ],
   },
   workbox: {
+    // Pages在返回HTML时注入统计脚本；切换缓存名称，让旧客户端重新缓存带统计的页面。
+    cacheId: "jingman-web-analytics",
     navigateFallbackDenylist: [/^\/api/],
     // sw.js 是旧版本的自销毁 SW，必须始终从网络获取，不能被预缓存
     globIgnores: ["**/sw.js"],
