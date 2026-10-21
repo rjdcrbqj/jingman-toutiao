@@ -1,6 +1,52 @@
 import type { NewsItem } from "@shared/types"
 import * as cheerio from "cheerio"
 
+function plain(value: unknown, max = 200): string {
+  return typeof value === "string" ? cheerio.load(value, null, false).text().replace(/\s+/g, " ").trim().slice(0, max) : ""
+}
+function published(seconds: unknown, now: number): number | undefined {
+  return typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 && seconds * 1000 <= now + 300000 ? seconds * 1000 : undefined
+}
+function articleUrl(value: unknown, origin: string, pattern: RegExp): string | undefined {
+  if (typeof value !== "string") return
+  try {
+    const url = new URL(value)
+    if (url.origin === origin && !url.username && !url.password && pattern.test(url.pathname)) return `${url.origin}${url.pathname}`
+  } catch {}
+}
+export function parseAmzSearch(json: string, now: number): NewsItem[] {
+  const data = JSON.parse(json)?.data
+  if (!data || !Array.isArray(data.rows)) throw new Error("AMZ123搜索未返回有效结果")
+  const seen = new Set<string>()
+  const items = data.rows.flatMap((raw: Record<string, any> | null) => {
+    if (!raw || typeof raw !== "object") return []
+    const url = articleUrl(raw.target_url, "https://www.amz123.com", /^\/(?:t|kx)\/[\w-]+\/?$/)
+    const title = plain(raw.title, 500)
+    if (!url || !title || seen.has(url)) return []
+    seen.add(url)
+    const pubDate = published(raw.extra_data?.published_at, now)
+    return [{ id: url, title, url, ...(pubDate ? { pubDate } : {}), extra: { hover: plain(raw.description), info: "站内搜索 · 原文发布时间" } }]
+  }).slice(0, 20)
+  if (data.rows.length && !items.length) throw new Error("AMZ123搜索结果结构已变化")
+  return items
+}
+export function parseWallstreetSearch(json: string, now: number): NewsItem[] {
+  const data = JSON.parse(json)
+  if (data?.code !== 20000 || !Array.isArray(data.data?.items)) throw new Error("华尔街见闻搜索未返回有效结果")
+  const seen = new Set<string>()
+  const items = data.data.items.flatMap((raw: Record<string, any> | null) => {
+    if (!raw || typeof raw !== "object") return []
+    const url = articleUrl(raw.uri, "https://wallstreetcn.com", /^\/articles\/\d+\/?$/)
+    const title = plain(raw.title, 500)
+    if (!url || !title || seen.has(url)) return []
+    seen.add(url)
+    const pubDate = published(raw.display_time, now)
+    return [{ id: url, title, url, ...(pubDate ? { pubDate } : {}), extra: { hover: plain(raw.content_short || raw.content), info: "站内搜索 · 原文发布时间" } }]
+  }).slice(0, 20)
+  if (data.data.items.length && !items.length) throw new Error("华尔街见闻搜索结果结构已变化")
+  return items
+}
+
 export function parseGithubSearch(json: string): NewsItem[] {
   const data = JSON.parse(json)
   if (!data || !Array.isArray(data.items)) throw new Error("GitHub搜索未返回有效结果")

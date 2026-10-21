@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { createDatabase } from "db0"
 import sqlite from "db0/connectors/better-sqlite3"
-import { parseBaiduSearch, parseGithubSearch } from "../server/search/adapters"
+import { parseAmzSearch, parseBaiduSearch, parseGithubSearch, parseWallstreetSearch } from "../server/search/adapters"
 import { createSearchService, createSearchStore, searchCacheKey, validateSearchRequest } from "../server/search/service"
 import type { SearchReply } from "../shared/topic-search"
 
@@ -10,6 +10,38 @@ const now = Date.parse("2026-10-21T08:00:00Z")
 const html = `<title>百度资讯搜索_跨境</title><div id="content_left"><div tpl="news-normal"><h3><a href="https://example.com/a"><em>跨境</em> 新政</a></h3><span aria-label="发布于：2小时前">2小时前</span><span aria-label="摘要 新闻详情 摘要结束">新闻详情</span><span aria-label="新闻来源：原报社">原报社</span></div></div>`
 const request = { platform: "baidu", q: "跨境", period: "7d", sort: "latest" } as const
 describe("主题主动搜索", () => {
+  it("aMZ123主动搜索只接收文章原链、纯文本与真实发布时间", () => {
+    const rows = [{ title: "<em>跨境电商</em> 新规", target_url: "https://www.amz123.com/t/news1", description: "<p>出口物流变化</p>", extra_data: { published_at: now / 1000, author: { name: "作者" } } }, { title: "坏链接", target_url: "https://evil.com/t/news1" }]
+    const items = parseAmzSearch(JSON.stringify({ data: { rows } }), now)
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ title: "跨境电商 新规", url: "https://www.amz123.com/t/news1", pubDate: now })
+    expect(items[0].extra?.hover).toContain("出口物流变化")
+    expect(parseAmzSearch(JSON.stringify({ data: { rows: [] } }), now)).toEqual([])
+    expect(() => parseAmzSearch("{\"message\":\"login required\"}", now)).toThrow()
+    expect(() => parseAmzSearch(JSON.stringify({ data: { rows: [rows[1]] } }), now)).toThrow()
+  })
+  it("华尔街见闻去高亮标签、保留原始日期、只输出文章链接", () => {
+    const items = [{ id: 123, title: "跨境<em>电商</em>", uri: "https://wallstreetcn.com/articles/123?keyword=x", content: "公开搜索摘要", display_time: now / 1000 }, { id: 124, title: "未确认日期", uri: "https://wallstreetcn.com/articles/124", display_time: (now + 86400000) / 1000 }]
+    const result = parseWallstreetSearch(JSON.stringify({ code: 20000, data: { items } }), now)
+    expect(result[0]).toMatchObject({ title: "跨境电商", url: "https://wallstreetcn.com/articles/123", pubDate: now })
+    expect(result[1].pubDate).toBeUndefined()
+    expect(parseWallstreetSearch("{\"code\":20000,\"data\":{\"items\":[]}}", now)).toEqual([])
+    expect(() => parseWallstreetSearch("{\"code\":401,\"data\":{\"items\":[]}}", now)).toThrow()
+  })
+  it("新站点通过关键词主动请求搜索接口而非热点列表", async () => {
+    const calls: { url: string, options: unknown }[] = []
+    const search = createSearchService({ secret: "test", now: () => now, getCache: async () => undefined, setCache: async () => {}, takeQuota: async () => true, fetchPage: async (url, options) => {
+      calls.push({ url, options })
+      return url.includes("amz123") ? "{\"data\":{\"rows\":[]}}" : "{\"code\":20000,\"data\":{\"items\":[]}}"
+    } })
+    const amz = await search({ ...request, platform: "amz123", q: "自定义&词语" }, "client")
+    const wall = await search({ ...request, platform: "wallstreetcn", q: "自定义&词语" }, "client")
+    expect(amz.id).toBe("amz123")
+    expect(wall.id).toBe("wallstreetcn-news")
+    expect(calls[0]).toMatchObject({ url: "https://api.amz123.com/global_search/v1/web/search", options: { method: "POST", body: { type: 1, keyword: "自定义&词语", page: { num: 1, size: 20 } } } })
+    expect(new URL(calls[1].url).searchParams.get("query")).toBe("自定义&词语")
+    expect(new URL(calls[1].url).pathname).toBe("/apiv1/search/article")
+  })
   it("gitHub公共搜索输出项目名/链接/更新时间，不把项目更新当新闻发布", () => {
     const data = { items: [{ full_name: "demo/crossborder", html_url: "https://github.com/demo/crossborder", description: "跨境电商工具", stargazers_count: 8, updated_at: "2026-10-21T07:00:00Z" }, { full_name: "bad/repo", html_url: "javascript:bad" }] }
     const result = parseGithubSearch(JSON.stringify(data))

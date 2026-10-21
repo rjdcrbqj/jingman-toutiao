@@ -118,5 +118,8 @@ export function platformSearchLink(id: SourceID, keyword: string): string | unde
   if (name === "知乎") return `https://www.zhihu.com/search?type=content&q=${word}`
   if (name === "哔哩哔哩") return `https://search.bilibili.com/all?keyword=${word}`
   if (name === "百度热搜") return `https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&ie=utf-8&word=${word}`
+  if (name === "AMZ123") return `https://www.amz123.com/search?keyword=${word}`
+  if (name === "华尔街见闻") return `https://wallstreetcn.com/search?q=${word}`
+  if (name === "Github") return `https://github.com/search?type=repositories&q=${word}`
   return undefined
 }

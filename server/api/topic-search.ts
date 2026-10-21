@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   if (!service) {
     const db = useDatabase()
     if (!db) throw createError({ statusCode: 503, message: "搜索服务暂不可用" })
-    service = createSearchService({ ...createSearchStore(db), secret: process.env.TOPIC_RATE_LIMIT_SECRET, now: Date.now, fetchPage: url => myFetch<string, "text">(url, { responseType: "text", timeout: 8000, retry: 0 }) })
+    service = createSearchService({ ...createSearchStore(db), secret: process.env.TOPIC_RATE_LIMIT_SECRET, now: Date.now, fetchPage: (url, options) => myFetch<string, "text">(url, { ...options, responseType: "text", timeout: 8000, retry: 0 }) })
   }
   return service(input, getHeader(event, "cf-connecting-ip") || "local")
 })

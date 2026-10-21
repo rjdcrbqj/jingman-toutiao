@@ -1,13 +1,14 @@
 import type { Database } from "db0"
 import type { SearchReply, SearchRequest } from "@shared/topic-search"
+import { searchProviders } from "@shared/topic-search"
 import { createError } from "h3"
 import { hmacDigest, sha256 } from "../account/security"
-import { parseBaiduSearch, parseGithubSearch } from "./adapters"
+import { parseAmzSearch, parseBaiduSearch, parseGithubSearch, parseWallstreetSearch } from "./adapters"
 
 export function validateSearchRequest(value: unknown): SearchRequest {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw createError({ statusCode: 400, message: "搜索参数不正确" })
   const r = value as Record<string, unknown>
-  if (Object.keys(r).some(k => !["platform", "q", "period", "sort"].includes(k)) || !["baidu", "github"].includes(r.platform as string) || typeof r.q !== "string" || !r.q.trim() || r.q.trim().length > 40 || [...r.q].some(c => c.charCodeAt(0) < 32)
+  if (Object.keys(r).some(k => !["platform", "q", "period", "sort"].includes(k)) || !Object.hasOwn(searchProviders, r.platform as string) || typeof r.q !== "string" || !r.q.trim() || r.q.trim().length > 40 || [...r.q].some(c => c.charCodeAt(0) < 32)
     || !["24h", "7d", "30d", "all"].includes(r.period as string) || !["relevance", "latest"].includes(r.sort as string)) {
     throw createError({ statusCode: 400, message: "搜索参数不正确" })
   }
@@ -41,7 +42,7 @@ interface SearchDependencies {
   getCache: (key: string, id: SearchReply["id"]) => Promise<SearchReply | undefined>
   setCache: (key: string, reply: SearchReply) => Promise<void>
   takeQuota: (key: string, now: number) => Promise<boolean>
-  fetchPage: (url: string) => Promise<string>
+  fetchPage: (url: string, options?: { method: "POST", body: Record<string, unknown> }) => Promise<string>
 }
 export function createSearchService(deps: SearchDependencies) {
   const pending = new Map<string, Promise<SearchReply>>()
@@ -49,7 +50,7 @@ export function createSearchService(deps: SearchDependencies) {
     const request = validateSearchRequest(input)
     if (!deps.secret) throw createError({ statusCode: 503, message: "主动搜索暂未配置，现有资讯筛选仍可使用" })
     const key = await searchCacheKey(request)
-    const id = request.platform === "github" ? "github-trending-today" : "baidu"
+    const id = searchProviders[request.platform].id
     const cached = await deps.getCache(key, id)
     const now = deps.now()
     if (cached && now - cached.updatedTime < (cached.items.length ? 1800000 : 300000)) return { ...cached, status: "success" }
@@ -59,21 +60,24 @@ export function createSearchService(deps: SearchDependencies) {
       const quotaKey = await hmacDigest(deps.secret, `topic:${client}:${Math.floor(now / 600000)}`)
       if (!await deps.takeQuota(quotaKey, now)) throw createError({ statusCode: 429, message: "搜索较频繁，请稍后再试" })
       try {
-        const url = new URL(request.platform === "github" ? "https://api.github.com/search/repositories" : "https://www.baidu.com/s")
+        const url = new URL(({ github: "https://api.github.com/search/repositories", baidu: "https://www.baidu.com/s", amz123: "https://api.amz123.com/global_search/v1/web/search", wallstreetcn: "https://api-one-wscn.awtmt.com/apiv1/search/article" })[request.platform])
         if (request.platform === "github") {
           url.search = new URLSearchParams({ q: request.q, per_page: "20", ...(request.sort === "latest" ? { sort: "updated", order: "desc" } : {}) }).toString()
-        } else {
+        } else if (request.platform === "baidu") {
           url.search = new URLSearchParams({ rtt: request.sort === "latest" ? "4" : "1", bsst: "1", cl: "2", tn: "news", ie: "utf-8", word: request.q }).toString()
+        } else if (request.platform === "wallstreetcn") {
+          url.search = new URLSearchParams({ query: request.q, cursor: "", limit: "20", vip_type: "" }).toString()
         }
-        const page = await deps.fetchPage(url.href)
-        const items = request.platform === "github" ? parseGithubSearch(page) : parseBaiduSearch(page, now)
+        const options = request.platform === "amz123" ? { method: "POST" as const, body: { type: 1, keyword: request.q, page: { num: 1, size: 20, sort: { condition: "updated_at", order: -1 } } } } : undefined
+        const page = await deps.fetchPage(url.href, options)
+        const items = request.platform === "github" ? parseGithubSearch(page) : request.platform === "amz123" ? parseAmzSearch(page, now) : request.platform === "wallstreetcn" ? parseWallstreetSearch(page, now) : parseBaiduSearch(page, now)
         const reply: SearchReply = { id, status: "success", items, updatedTime: now }
         await deps.setCache(key, reply)
         return reply
       } catch (error) {
         if (cached) return { ...cached, status: "cache", notice: "搜索暂不可用，显示此前缓存" }
         const status = (error as { response?: { status?: number } })?.response?.status
-        throw createError({ statusCode: 502, message: `${request.platform === "github" ? "GitHub" : "百度资讯"}搜索暂不可用，请前往平台搜索或稍后重试`, data: { reason: status ? `upstream_http_${status}` : error instanceof Error && error.name.includes("Timeout") ? "upstream_timeout" : "invalid_page_or_connection" } })
+        throw createError({ statusCode: 502, message: `${searchProviders[request.platform].name}搜索暂不可用，请前往平台搜索或稍后重试`, data: { reason: status ? `upstream_http_${status}` : error instanceof Error && error.name.includes("Timeout") ? "upstream_timeout" : "invalid_page_or_connection" } })
       }
     })()
     pending.set(key, task)

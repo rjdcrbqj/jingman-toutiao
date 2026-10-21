@@ -7,6 +7,8 @@ import { sources } from "@shared/sources"
 import { filterTopicEntries, mergeTopicEntries, platformSearchLink, searchProgressLabel, topicEntryTime, topicPlatformIds, topicSources } from "@shared/topic"
 import { runTopicJobs } from "@shared/topic-jobs"
 import { moveItem } from "@shared/portal-layout"
+import { searchProviders } from "@shared/topic-search"
+import type { SearchPlatform } from "@shared/topic-search"
 import { NewsRow } from "./feed"
 import { SortableButton } from "./layout"
 import { useFocus } from "~/hooks/useFocus"
@@ -25,6 +27,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
   const [running, setRunning] = useState(false)
   const [termCount, setTermCount] = useState(2)
   const [visible, setVisible] = useState(20)
+  const [includeExisting, setIncludeExisting] = useState(false)
   const activeJobs = useRef<{ jobs: TopicJob<SourceResponse>[], controller: AbortController, fingerprint: string } | null>(null)
   const { isFocused, toggleFocus } = useFocus()
   const ids = topicSources(topic)
@@ -42,8 +45,8 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     const keywords = topic.include.slice(0, termCount)
     const jobs: { key: string, run: (signal: AbortSignal) => Promise<SourceResponse> }[] = []
     const has = (name: string) => ids.some(id => sources[id].name === name)
-    for (const provider of ["github", "baidu"] as const) {
-      if (!has(provider === "github" ? "Github" : "百度热搜")) continue
+    for (const provider of Object.keys(searchProviders) as SearchPlatform[]) {
+      if (!has(searchProviders[provider].name)) continue
       for (const keyword of keywords) {
         const params = new URLSearchParams({ platform: provider, q: keyword, period: topic.period, sort: topic.sort })
         jobs.push({ key: `search:${provider}:${keyword}`, run: signal => getJSON(`/api/topic-search?${params}`, signal) })
@@ -51,14 +54,16 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     }
     const preferred = ["amz123", "weibo", "baidu", "bilibili-hot-search", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
     const ordered = [...ids].sort((a, b) => (!preferred.includes(a) ? 100 : preferred.indexOf(a)) - (!preferred.includes(b) ? 100 : preferred.indexOf(b)))
-    for (const id of ordered) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
+    if (includeExisting) {
+      for (const id of ordered) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
+    }
     activeJobs.current = { jobs, controller, fingerprint }
     setTotal(jobs.length)
     void runTopicJobs(jobs, controller.signal, result => setResults(previous => ({ ...previous, [result.key]: result }))).finally(() => {
       if (!controller.signal.aborted) setRunning(false)
     })
     return () => controller.abort()
-  }, [fingerprint, refresh, termCount])
+  }, [fingerprint, refresh, termCount, includeExisting])
   const responses = Object.values(results).flatMap(r => r.status === "success" ? [r.value] : [])
   const matched = filterTopicEntries(mergeTopicEntries(responses, platform), topic)
   const textMatches = (e: FeedEntry) => !query.trim() || `${e.item.title} ${e.item.extra?.hover ?? ""} ${sources[e.sourceId].name}`.toLowerCase().includes(query.trim().toLowerCase())
@@ -123,7 +128,16 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         · 本机保存
       </p>
       <div className="topic-capabilities">
-        <p>公开搜索与现有资讯一起筛选。GitHub为项目搜索；百度搜索若受限会单独提示。微博、知乎需配置官方接口，当前可前往平台搜索。</p>
+        <div className="topic-search-heading">
+          <strong>主动关键词搜索</strong>
+          <label>
+            <input type="checkbox" checked={includeExisting} onChange={e => setIncludeExisting(e.target.checked)} />
+            {" "}
+            同时显示现有资讯匹配
+          </label>
+        </div>
+        <p>按你的包含词分别搜索网站，获取热榜之外的内容。已接入AMZ123、华尔街见闻的文章搜索及GitHub项目搜索；百度资讯搜索受限时会提示。微博、知乎待官方接口配置。</p>
+        <p>每个网站每个词先搜索前20条，再按排除词、时间和排序整理；不代表全站全部结果。</p>
         <p role="status">
           {running ? "正在分批获取" : "本轮获取结束"}
           ：
@@ -159,20 +173,20 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
             {platformIds.map((id) => {
               const name = sources[id].name
               const rows = Object.entries(results).filter(([key, r]) => key.startsWith("source:") && key.substring(7) in sources && sources[key.substring(7) as SourceID].name === name && r)
-              const provider = name === "Github" ? "github" : name === "百度热搜" ? "baidu" : undefined
+              const provider = (Object.keys(searchProviders) as SearchPlatform[]).find(key => searchProviders[key].name === name)
               const searches = provider ? Object.entries(results).filter(([key]) => key.startsWith(`search:${provider}:`)) : []
               const cached = searches.some(([, r]) => r.status === "success" && r.value.status === "cache")
-              const link = platformSearchLink(id, topic.include[0]) || (name === "Github" ? `https://github.com/search?type=repositories&q=${encodeURIComponent(topic.include[0])}` : undefined)
+              const link = platformSearchLink(id, topic.include[0])
               return (
                 <div key={id}>
                   <strong>{name}</strong>
                   <span>
-                    {provider ? searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length)) : name === "微博" || name === "知乎" ? "自动搜索待官方授权" : "现有资讯筛选"}
+                    {provider ? `${searchProviders[provider].label} · ${searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length))}` : name === "微博" || name === "知乎" ? "主动搜索待官方授权" : "尚未接入主动搜索"}
                     {cached && " · 搜索缓存"}
                     {" "}
                     ·
                     {" "}
-                    {rows.length ? rows.every(([, r]) => r.status === "error") ? "来源暂不可用" : "已获取现有资讯" : running ? "现有资讯排队中" : "本轮无数据"}
+                    {rows.length ? rows.every(([, r]) => r.status === "error") ? "现有资讯暂不可用" : "已获取现有资讯" : includeExisting && running ? "现有资讯排队中" : "未获取现有资讯"}
                   </span>
                   {searches.map(([key, r]) => r.status === "error"
                     ? (
@@ -199,7 +213,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
       </div>
       <main className="portal-panel feed-panel topic-results" id="news-content" tabIndex={-1}>
         <div className="feed-heading">
-          <h2>主题资讯</h2>
+          <h2>{includeExisting ? "主题搜索与资讯匹配" : "主动搜索结果"}</h2>
           <span className="feed-count">
             {known.length + unknown.length}
             {" "}
@@ -222,7 +236,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         {!known.length && !unknown.length && (
           <div className="feed-empty">
             <h3>{running ? "正在查找相关内容" : "暂未找到匹配内容"}</h3>
-            <p>可调整包含词、排除词、平台或时间范围。搜索不可用与没有结果会分别显示在平台状态中。</p>
+            <p>{platform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[platform].name) ? "该平台尚未接入主动搜索，可在平台状态中打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
             <button type="button" className="primary-button" onClick={edit}>调整主题</button>
           </div>
         )}
