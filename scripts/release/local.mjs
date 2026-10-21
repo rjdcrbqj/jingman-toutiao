@@ -289,7 +289,8 @@ async function main() {
           await pn("run", "build")
           // Only discard generator CRLF changes after proving there is no semantic diff.
           if (await git("diff", "--ignore-space-at-eol", "--exit-code").then(() => true, () => false)) {
-            const changed = (await git("diff", "--name-only")).split("\n").filter(Boolean)
+            // diff-files includes stat/line-ending dirtiness that diff --name-only omits.
+            const changed = (await git("diff-files", "--name-only")).split(/\r?\n/).filter(Boolean)
             if (changed.length && changed.every(f => ["shared/pinyin.json", "shared/sources.json"].includes(f)))
               await git("restore", "--", ...changed)
           }
