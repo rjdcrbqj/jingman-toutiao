@@ -11,6 +11,74 @@
   --portal-accent-soft: #ff784912;
   --portal-input: #171d21;
 }
+
+/* Cross-border marketplace directory */
+.commerce-sidebar { gap: 14px; font-size: 15px; }
+.commerce-page .portal-header { flex-wrap: wrap; }
+.commerce-page .page-heading { flex-wrap: wrap; gap: 6px 16px; }
+.commerce-directory { min-width: 0; }
+.commerce-intro { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 27px 30px; background: linear-gradient(115deg, var(--portal-accent-soft), transparent 75%), var(--portal-panel); }
+.commerce-eyebrow { color: var(--portal-accent); font-size: 12px; letter-spacing: 2px; margin-bottom: 8px; }
+.commerce-intro h2 { font-size: 25px; font-weight: 700; letter-spacing: .5px; }
+.commerce-intro p:last-child { color: var(--portal-muted); margin-top: 8px; font-size: 13px; }
+.commerce-intro-count { display: flex; flex-direction: column; align-items: center; padding: 0 15px 0 30px; border-left: 1px solid var(--portal-line); white-space: nowrap; }
+.commerce-intro-count strong { color: var(--portal-accent); font-size: 39px; font-weight: 750; line-height: 1.2; }
+.commerce-intro-count span { color: var(--portal-muted); font-size: 12px; margin-top: 4px; }
+.commerce-platforms { display: flex; gap: 8px; overflow-x: auto; padding: 20px 0 12px; scrollbar-width: thin; scrollbar-color: var(--portal-line) transparent; }
+.commerce-platforms button { display: flex; align-items: center; justify-content: center; gap: 9px; background: var(--portal-panel); border: 1px solid var(--portal-line); color: var(--portal-muted); border-radius: 10px; padding: 10px 16px; flex: 1 0 auto; white-space: nowrap; font-size: 13px; }
+.commerce-platforms button:hover { background: var(--portal-hover); color: var(--portal-text); }
+.commerce-platforms button.active { border-color: var(--portal-accent); color: var(--portal-text); background: var(--portal-accent-soft); }
+.commerce-platform-mark { width: 25px; height: 25px; font-size: 25px; line-height: 1; font-weight: 750; display: inline-flex; align-items: center; justify-content: center; }
+.commerce-all { color: var(--portal-accent); }
+.commerce-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 16px 0 7px; }
+.commerce-heading h2 { font-size: 19px; font-weight: 680; }
+.commerce-heading p, .commerce-search-hint { color: var(--portal-muted); font-size: 12px; margin-top: 5px; }
+.commerce-heading > span { color: var(--portal-faint); white-space: nowrap; font-size: 12px; }
+.commerce-search-hint { color: var(--portal-faint); margin-bottom: 18px; line-height: 1.8; }
+.commerce-section { padding: 22px 23px 15px; margin-bottom: 16px; }
+.commerce-section-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }
+.commerce-section-heading > span:first-child { width: 22px; height: 22px; color: var(--portal-accent); flex-shrink: 0; }
+.commerce-section-heading h3 { font-size: 16px; font-weight: 660; }
+.commerce-section-heading p { color: var(--portal-faint); font-size: 11px; margin-top: 2px; }
+.commerce-section-heading > span:last-child { margin-left: auto; color: var(--portal-muted); font-size: 11px; background: var(--portal-hover); border-radius: 5px; padding: 2px 7px; }
+.commerce-link-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 5px 12px; }
+.commerce-link { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 10px; border: 1px solid transparent; border-radius: 9px; color: var(--portal-text); transition: background .15s, border-color .15s; }
+.commerce-link:hover { background: var(--portal-hover); border-color: var(--portal-line); }
+.commerce-flag { width: 42px; height: 32px; object-fit: cover; flex-shrink: 0; border-radius: 6px; box-shadow: 0 0 0 1px #8882; }
+.commerce-link-mark { width: 42px; height: 32px; flex-shrink: 0; font-size: 28px; font-weight: 750; display: inline-flex; align-items: center; justify-content: center; }
+.commerce-link-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.commerce-link-copy strong { font-size: 13px; font-weight: 570; overflow-wrap: anywhere; }
+.commerce-link-copy small { font-size: 10px; color: var(--portal-faint); overflow-wrap: anywhere; }
+.commerce-external { width: 12px; height: 12px; flex-shrink: 0; margin-left: auto; color: var(--portal-faint); }
+.commerce-footnote { color: var(--portal-faint); font-size: 11px; line-height: 1.9; margin: 18px 3px; }
+.commerce-empty { text-align: center; padding: 45px 18px; }
+.commerce-empty > span { display: block; margin: 0 auto 14px; width: 30px; height: 30px; color: var(--portal-muted); }
+.commerce-empty h3 { font-size: 17px; font-weight: 600; }
+.commerce-empty p { color: var(--portal-muted); font-size: 13px; margin: 8px 0 18px; }
+@media (max-width: 1100px) { .commerce-intro { padding: 22px; } .commerce-intro h2 { font-size: 22px; } }
+@media (max-width: 760px) {
+  .commerce-sidebar { font-size: 12px; gap: 6px; }
+  .commerce-intro { padding: 20px 18px; gap: 10px; }
+  .commerce-eyebrow { font-size: 10px; letter-spacing: 1px; }
+  .commerce-intro h2 { font-size: 20px; }
+  .commerce-intro p:last-child { font-size: 11px; line-height: 1.8; }
+  .commerce-intro-count { padding: 0 0 0 12px; }
+  .commerce-intro-count strong { font-size: 30px; }
+  .commerce-intro-count span { font-size: 10px; }
+  .commerce-platforms { padding-top: 14px; gap: 6px; }
+  .commerce-platforms button { padding: 9px 12px; font-size: 12px; }
+  .commerce-platform-mark { width: 20px; height: 20px; font-size: 21px; }
+  .commerce-heading h2 { font-size: 17px; }
+  .commerce-section { padding: 17px 10px 10px; }
+  .commerce-section-heading { padding-inline: 4px; }
+  .commerce-link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .commerce-link { padding: 12px 6px; gap: 8px; }
+  .commerce-flag { width: 32px; height: 24px; border-radius: 4px; }
+  .commerce-link-mark { width: 32px; height: 24px; font-size: 24px; }
+  .commerce-link-copy strong { font-size: 12px; }
+  .commerce-link-copy small { font-size: 9px; }
+  .commerce-external { display: none; }
+}
 html:not(.dark) {
   --portal-bg: #f3f5f7;
   --portal-sidebar: #ffffff;
