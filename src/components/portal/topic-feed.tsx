@@ -4,7 +4,7 @@ import type { Topic } from "@shared/topic"
 import type { TopicJob, TopicJobResult } from "@shared/topic-jobs"
 import { useEffect, useRef, useState } from "react"
 import { sources } from "@shared/sources"
-import { filterTopicEntries, mergeTopicEntries, platformSearchLink, searchProgressLabel, topicEntryTime, topicPlatformIds, topicPlatformsWithContent, topicSources, topicTextMatches } from "@shared/topic"
+import { filterTopicEntries, mergeTopicEntries, platformSearchLink, searchProgressLabel, topicEntryTime, topicFeedSources, topicPlatformIds, topicPlatformsWithContent, topicSources, topicSubscriptionSources, topicTextMatches } from "@shared/topic"
 import { runTopicJobs } from "@shared/topic-jobs"
 import { moveItem } from "@shared/portal-layout"
 import { searchProviders } from "@shared/topic-search"
@@ -83,9 +83,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     }
     const preferred = ["amz123", "weibo", "baidu", "bilibili-hot-search", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
     const ordered = [...ids].sort((a, b) => (!preferred.includes(a) ? 100 : preferred.indexOf(a)) - (!preferred.includes(b) ? 100 : preferred.indexOf(b)))
-    if (includeExisting) {
-      for (const id of ordered) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
-    }
+    for (const id of topicFeedSources(ordered, includeExisting)) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
     activeJobs.current = { jobs, controller, fingerprint }
     setTotal(jobs.length)
     void runTopicJobs(jobs, controller.signal, result => setResults(previous => ({ ...previous, [result.key]: result }))).finally(() => {
@@ -112,7 +110,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     const web = webURLs.has(`${entry.sourceId}:${entry.item.url}`) && entry.item.extra?.info?.toString().includes("博查索引")
     const search = searchURLs.has(`${entry.sourceId}:${entry.item.url}`)
     const subtitle = web ? "公开网页索引" : search ? Object.values(searchProviders).find(p => p.name === sources[entry.sourceId].name)?.label : undefined
-    return <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} contextLabel={web ? "跨站搜索 · 博查" : search ? "主题搜索" : "现有资讯匹配"} timeOverride={topicEntryTime(entry, !!web || search)} subtitleOverride={subtitle} />
+    return <NewsRow key={entry.key} entry={entry} index={index} followed={isFocused(entry.sourceId)} onFollow={() => toggleFocus(entry.sourceId)} contextLabel={web ? "跨站搜索 · 博查" : search ? "主题搜索" : (topicSubscriptionSources as readonly SourceID[]).includes(entry.sourceId) ? "最新资讯匹配" : "现有资讯匹配"} timeOverride={topicEntryTime(entry, !!web || search)} subtitleOverride={subtitle} />
   }
   const failedCount = Object.values(results).filter(r => r.status === "error").length
   const retryFailed = () => {
@@ -169,11 +167,11 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
       </p>
       <div className="topic-capabilities">
         <div className="topic-search-heading">
-          <strong>主动关键词搜索</strong>
+          <strong>主题搜索与资讯订阅</strong>
           <label>
             <input type="checkbox" checked={includeExisting} onChange={e => setIncludeExisting(e.target.checked)} />
             {" "}
-            同时显示现有资讯匹配
+            同时匹配其他平台现有资讯
           </label>
         </div>
         <div className="topic-web-search" aria-label="跨站搜索服务">
@@ -186,6 +184,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
           {webResults.map(([key, r]) => r.status === "success" && r.value.web?.status === "cache" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${webReplyLabel(r.value.web)}`}</p> : null)}
         </div>
         <p>已接入AMZ123、华尔街见闻文章、GitHub项目，以及独立RSSHub提供的微博关键词、百度网页和贴吧帖子搜索。</p>
+        <p>雨果跨境、跨境知道、Marketplace Pulse、商务部政策在主题选中范围内自动获取最新资讯，按关键词匹配；这部分不是全站搜索。英文原文可使用 Amazon、TikTok 等英文关键词。</p>
         <p>百度返回网页结果，已过滤识别出的推广链接；缺少发布日期的内容单独列出。B站主动搜索尚未通过测试，知乎主动搜索待授权，仍可前往平台搜索。</p>
         <p>每个网站每个词先搜索前20条，再按排除词、时间和排序整理；不代表全站全部结果。</p>
         <p role="status">
@@ -232,13 +231,13 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
                 <div key={id}>
                   <strong>{name}</strong>
                   <span>
-                    {provider ? `${searchProviders[provider].label} · ${searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length))}` : name === "知乎" ? "主动搜索待官方授权" : name === "哔哩哔哩" ? "主动搜索测试尚未通过" : "尚未接入主动搜索"}
+                    {provider ? `${searchProviders[provider].label} · ${searchProgressLabel(searches.map(([, r]) => r), Math.min(termCount, topic.include.length))}` : (topicSubscriptionSources as readonly SourceID[]).includes(id) ? "最新资讯订阅 · 按主题匹配，非全站搜索" : name === "知乎" ? "主动搜索待官方授权" : name === "哔哩哔哩" ? "主动搜索测试尚未通过" : "尚未接入主动搜索"}
                     {cached && " · 搜索缓存"}
                     {webEnabled && ` · 本轮跨站索引返回${webCount}条`}
                     {" "}
                     ·
                     {" "}
-                    {rows.length ? rows.every(([, r]) => r.status === "error") ? "现有资讯暂不可用" : "已获取现有资讯" : includeExisting && running ? "现有资讯排队中" : "未获取现有资讯"}
+                    {rows.length ? rows.every(([, r]) => r.status === "error") ? "现有资讯暂不可用" : "已获取现有资讯" : topicFeedSources([id], includeExisting).length && running ? "现有资讯排队中" : "未获取现有资讯"}
                   </span>
                   {searches.map(([key, r]) => r.status === "error"
                     ? (
@@ -265,7 +264,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
       </div>
       <main className="portal-panel feed-panel topic-results" id="news-content" tabIndex={-1}>
         <div className="feed-heading">
-          <h2>{includeExisting ? "主题搜索与资讯匹配" : "主动搜索结果"}</h2>
+          <h2>{includeExisting || topicFeedSources(ids, false).length ? "主题搜索与资讯匹配" : "主动搜索结果"}</h2>
           <span className="feed-count">
             {known.length + unknown.length}
             {" "}

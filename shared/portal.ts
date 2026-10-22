@@ -23,6 +23,15 @@ export function safeWebUrl(value: unknown): string | undefined {
 export function articleSummary(item: NewsItem): string {
   return (item.extra?.hover ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
 }
+export function articleDateLabel(item: NewsItem): string | undefined {
+  if (!item.pubDate || !Number.isFinite(new Date(item.pubDate).getTime())) return
+  const kind = item.extra?.dateKind === "updated" ? "更新" : "发布"
+  if (item.extra?.datePrecision === "day") {
+    const day = new Date(item.pubDate).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" })
+    return `${day} ${kind}（原文仅标日期）`
+  }
+  if (item.extra?.dateKind === "updated") return `${timeLabel(item.pubDate)} 更新`
+}
 
 export function articleImage(item: NewsItem): string | undefined {
   const icon = item.extra?.icon

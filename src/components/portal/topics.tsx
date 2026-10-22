@@ -85,7 +85,7 @@ export function TopicDialog({ topic, settings, save, close }: { topic?: Topic, s
           <h2 id="topic-dialog-title">{topic ? "编辑个性化主题" : "添加个性化主题"}</h2>
           <button type="button" className="icon-button" aria-label="关闭主题设置" onClick={close}><span className="i-ph:x" /></button>
         </div>
-        <p className="dialog-description">按包含词主动搜索AMZ123、华尔街见闻文章、GitHub项目，以及RSSHub提供的微博、百度网页和贴吧内容；可另外显示现有资讯匹配。主题保存在当前浏览器。</p>
+        <p className="dialog-description">按包含词搜索AMZ123、华尔街见闻、GitHub及RSSHub已接入来源；自动匹配所选雨果跨境、跨境知道、Marketplace Pulse和商务部的最新资讯，可另外匹配其他平台已有资讯。订阅匹配不等于全站搜索，主题保存在当前浏览器。</p>
         <label className="topic-field">
           主题名称
           <input autoFocus required maxLength={24} className="dialog-search" value={name} onChange={e => setName(e.target.value)} placeholder="例如：跨境电商、我的AI资讯" />

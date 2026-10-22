@@ -1,7 +1,7 @@
 import type { SourceID } from "@shared/types"
 import { useEffect, useState } from "react"
 import { sources } from "@shared/sources"
-import { articleImage, articleSummary, timeLabel } from "@shared/portal"
+import { articleDateLabel, articleImage, articleSummary, timeLabel } from "@shared/portal"
 import type { FeedEntry } from "@shared/portal"
 import { useAccount } from "~/hooks/useAccount"
 
@@ -84,7 +84,7 @@ export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOv
           {summary && <p className="news-summary">{summary}</p>}
           <div className="news-meta">
             <span>{({ china: "国内", world: "国际", tech: "科技", finance: "财经", sports: "体育" } as Record<string, string>)[source.column ?? ""] ?? "热点"}</span>
-            <span>{timeOverride ?? (published ? `${published} 发布` : `${timeLabel(entry.updatedTime)} 更新`)}</span>
+            <span>{timeOverride ?? articleDateLabel(entry.item) ?? (published ? `${published} 发布` : `${timeLabel(entry.updatedTime)} 更新`)}</span>
             {contextLabel && <span>{contextLabel}</span>}
             {entry.cached && <span className="cache-label">缓存内容</span>}
             {contextLabel && entry.cached && (

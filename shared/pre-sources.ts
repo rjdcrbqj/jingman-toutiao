@@ -13,6 +13,46 @@ const Time = {
 }
 
 export const originSources = {
+  "cifnews": {
+    name: "雨果跨境",
+    title: "最新资讯",
+    home: "https://www.cifnews.com/",
+    color: "orange",
+    type: "realtime",
+    column: "finance",
+    interval: Time.Common,
+    desc: "雨果跨境公开最新资讯，主题按标题和短摘要匹配；非全站关键词搜索。",
+  },
+  "ikjzd": {
+    name: "跨境知道",
+    title: "最新资讯",
+    home: "https://www.ikjzd.com/",
+    color: "blue",
+    type: "realtime",
+    column: "finance",
+    interval: Time.Common,
+    desc: "跨境知道官网公开最新文章，原始日期和原文链接；不含需登录的内容。",
+  },
+  "marketplacepulse": {
+    name: "Marketplace Pulse",
+    title: "英文分析",
+    home: "https://www.marketplacepulse.com/",
+    color: "slate",
+    type: "realtime",
+    column: "finance",
+    interval: Time.Slow,
+    desc: "官方 Atom 订阅的最新英文分析，使用原文关键词匹配，如 Amazon、TikTok、e-commerce。",
+  },
+  "mofcom": {
+    name: "商务部",
+    title: "政策发布",
+    home: "https://www.mofcom.gov.cn/zcfb/index.html",
+    color: "red",
+    type: "realtime",
+    column: "finance",
+    interval: Time.Slow,
+    desc: "商务部政策发布栏目，保留官方发布日期和政策原文链接。",
+  },
   "xiaoyuzhou": {
     name: "小宇宙",
     home: "https://www.xiaoyuzhoufm.com/",

@@ -1,4 +1,44 @@
 {
+  "cifnews": {
+    "title": "最新资讯",
+    "name": "雨果跨境",
+    "type": "realtime",
+    "desc": "雨果跨境公开最新资讯，主题按标题和短摘要匹配；非全站关键词搜索。",
+    "column": "finance",
+    "home": "https://www.cifnews.com/",
+    "color": "orange",
+    "interval": 1800000
+  },
+  "ikjzd": {
+    "title": "最新资讯",
+    "name": "跨境知道",
+    "type": "realtime",
+    "desc": "跨境知道官网公开最新文章，原始日期和原文链接；不含需登录的内容。",
+    "column": "finance",
+    "home": "https://www.ikjzd.com/",
+    "color": "blue",
+    "interval": 1800000
+  },
+  "marketplacepulse": {
+    "title": "英文分析",
+    "name": "Marketplace Pulse",
+    "type": "realtime",
+    "desc": "官方 Atom 订阅的最新英文分析，使用原文关键词匹配，如 Amazon、TikTok、e-commerce。",
+    "column": "finance",
+    "home": "https://www.marketplacepulse.com/",
+    "color": "slate",
+    "interval": 3600000
+  },
+  "mofcom": {
+    "title": "政策发布",
+    "name": "商务部",
+    "type": "realtime",
+    "desc": "商务部政策发布栏目，保留官方发布日期和政策原文链接。",
+    "column": "finance",
+    "home": "https://www.mofcom.gov.cn/zcfb/index.html",
+    "color": "red",
+    "interval": 3600000
+  },
   "xiaoyuzhou": {
     "redirect": "xiaoyuzhou-ai",
     "name": "小宇宙",

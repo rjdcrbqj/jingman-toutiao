@@ -1,6 +1,6 @@
 import type { SourceID, SourceResponse } from "./types"
 import type { FeedEntry } from "./portal"
-import { articleSummary, mergeNews, timeLabel } from "./portal"
+import { articleDateLabel, articleSummary, mergeNews, timeLabel } from "./portal"
 import { sources } from "./sources"
 
 export interface Topic {
@@ -65,6 +65,10 @@ export function topicSources(topic: Topic): SourceID[] {
   const names = topic.platforms.map(id => sources[id].name)
   return validSources.filter(id => names.includes(sources[id].name))
 }
+export const topicSubscriptionSources = ["cifnews", "ikjzd", "marketplacepulse", "mofcom"] as const satisfies readonly SourceID[]
+export function topicFeedSources(ids: readonly SourceID[], includeExisting: boolean): SourceID[] {
+  return ids.filter(id => includeExisting || (topicSubscriptionSources as readonly SourceID[]).includes(id))
+}
 export function topicPlatformIds(topic: Topic): SourceID[] {
   return topic.scope === "all" ? [...topic.platforms, ...topicPlatforms.filter(p => !topic.platforms.includes(p.id)).map(p => p.id)] : topic.platforms
 }
@@ -89,7 +93,7 @@ export function searchProgressLabel(results: { status: "success" | "error" }[], 
   return `${results.length < expected ? "搜索中" : errors ? success ? "部分搜索失败" : "自动搜索暂不可用" : "已自动搜索"}（成功${success}/${expected}，失败${errors}）`
 }
 export function topicEntryTime(entry: FeedEntry, search: boolean): string | undefined {
-  if (!search) return !publicationTime(entry.item.pubDate) ? "发布时间未确认" : undefined
+  if (!search) return articleDateLabel(entry.item) ?? (!publicationTime(entry.item.pubDate) ? "发布时间未确认" : undefined)
   const info = typeof entry.item.extra?.info === "string" ? entry.item.extra.info : "主题搜索"
   const date = timeLabel(entry.item.pubDate)
   return `${info} · ${date || "时间未确认"}${info.includes("约") && date ? "（搜索页估计）" : ""}`

@@ -91,6 +91,8 @@ export interface NewsItem {
   mobileUrl?: string
   pubDate?: number | string
   extra?: {
+    dateKind?: "published" | "updated"
+    datePrecision?: "day" | "second"
     hover?: string
     date?: number | string
     info?: false | string
