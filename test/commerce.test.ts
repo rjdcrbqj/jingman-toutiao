@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest"
 import { filterCommerceLinks } from "../shared/commerce"
 import { filterResearchLinks } from "../shared/product-research"
 
+import { filterSupplySites } from "../shared/supply-sites"
+
+describe("货源网站搜索", () => {
+  it("按供应商名称找到直接入口，排除推广跳转链接", () => {
+    expect(filterSupplySites(" 赛盈 ").map(site => site.url)).toEqual(["https://www.saleyee.com/"])
+    expect(filterSupplySites("1688").map(site => site.url)).toEqual(["https://www.1688.com/"])
+  })
+
+  it("支持大小写与组合关键词，无匹配时返回空列表", () => {
+    expect(filterSupplySites("pod 灵图").map(site => site.url)).toEqual(["https://www.ipoddy.cn/"])
+    expect(filterSupplySites("不存在的供应商")).toEqual([])
+  })
+})
+
 describe("选品分析工具导航", () => {
   it("按国家查找榜单，并保留各自的官方目标地址", () => {
     expect(filterResearchLinks("all", "日本").map(link => link.url)).toEqual(["https://www.amazon.co.jp/gp/bestsellers"])

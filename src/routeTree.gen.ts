@@ -9,11 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SupplySitesRouteImport } from './routes/supply-sites'
 import { Route as SelectionRouteImport } from './routes/selection'
 import { Route as ProductResearchRouteImport } from './routes/product-research'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CColumnRouteImport } from './routes/c.$column'
 
+const SupplySitesRoute = SupplySitesRouteImport.update({
+  id: '/supply-sites',
+  path: '/supply-sites',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SelectionRoute = SelectionRouteImport.update({
   id: '/selection',
   path: '/selection',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
+  '/supply-sites': typeof SupplySitesRoute
   '/c/$column': typeof CColumnRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
+  '/supply-sites': typeof SupplySitesRoute
   '/c/$column': typeof CColumnRoute
 }
 export interface FileRoutesById {
@@ -52,25 +60,45 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
+  '/supply-sites': typeof SupplySitesRoute
   '/c/$column': typeof CColumnRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/product-research' | '/selection' | '/c/$column'
+  fullPaths:
+    | '/'
+    | '/product-research'
+    | '/selection'
+    | '/supply-sites'
+    | '/c/$column'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/product-research' | '/selection' | '/c/$column'
-  id: '__root__' | '/' | '/product-research' | '/selection' | '/c/$column'
+  to: '/' | '/product-research' | '/selection' | '/supply-sites' | '/c/$column'
+  id:
+    | '__root__'
+    | '/'
+    | '/product-research'
+    | '/selection'
+    | '/supply-sites'
+    | '/c/$column'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ProductResearchRoute: typeof ProductResearchRoute
   SelectionRoute: typeof SelectionRoute
+  SupplySitesRoute: typeof SupplySitesRoute
   CColumnRoute: typeof CColumnRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/supply-sites': {
+      id: '/supply-sites'
+      path: '/supply-sites'
+      fullPath: '/supply-sites'
+      preLoaderRoute: typeof SupplySitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/selection': {
       id: '/selection'
       path: '/selection'
@@ -106,6 +134,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ProductResearchRoute: ProductResearchRoute,
   SelectionRoute: SelectionRoute,
+  SupplySitesRoute: SupplySitesRoute,
   CColumnRoute: CColumnRoute,
 }
 export const routeTree = rootRouteImport
