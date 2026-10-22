@@ -68,6 +68,11 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     setRunning(true)
     const keywords = topic.include.slice(0, termCount)
     const jobs: TopicJob<TopicSearchBatch>[] = []
+    const preferred = ["amz123", "weibo", "baidu", "bilibili-hot-search", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
+    const ordered = [...ids].sort((a, b) => (!preferred.includes(a) ? 100 : preferred.indexOf(a)) - (!preferred.includes(b) ? 100 : preferred.indexOf(b)))
+    const subscriptions = topicFeedSources(ordered, false)
+    // Load subscriptions first so a slow search cannot hold back their content.
+    for (const id of subscriptions) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
     if (webEnabled) {
       for (const keyword of keywords) {
         jobs.push({ key: `web:${keyword}`, run: signal => getWebJSON({ q: keyword, period: topic.period, sort: topic.sort, platforms: webTarget === "all" || !platformIds.includes(webTarget) ? platformIds : [webTarget] }, signal) })
@@ -81,9 +86,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         jobs.push({ key: `search:${provider}:${keyword}`, run: signal => getJSON(`/api/topic-search?${params}`, signal) })
       }
     }
-    const preferred = ["amz123", "weibo", "baidu", "bilibili-hot-search", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
-    const ordered = [...ids].sort((a, b) => (!preferred.includes(a) ? 100 : preferred.indexOf(a)) - (!preferred.includes(b) ? 100 : preferred.indexOf(b)))
-    for (const id of topicFeedSources(ordered, includeExisting)) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
+    for (const id of topicFeedSources(ordered, includeExisting).filter(id => !subscriptions.includes(id))) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
     activeJobs.current = { jobs, controller, fingerprint }
     setTotal(jobs.length)
     void runTopicJobs(jobs, controller.signal, result => setResults(previous => ({ ...previous, [result.key]: result }))).finally(() => {

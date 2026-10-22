@@ -15,4 +15,6 @@
 
 暂不启用：亿邦动力直接获取返回 HTTP 403；Shopee 公开新闻接口返回 code 1007「not allowed region」；雨果关键词搜索返回 WAF 校验页。浏览器能读页面不能证明 Cloudflare 运行时可用，因此不新增这些受限接口或空平台，不使用个人 Cookie。此前待启用的博查和账号登录保持关闭。
 
-新增验收：test/crossborder-sources.test.ts、test/crossborder-parsers.test.ts；发布工具已包含这些检查。
+新增订阅优先加载，单个来源等待最多30秒；超时会取消该请求、显示可重试状态并继续其他平台，切换主题也会立即结束原队列。避免个别搜索上游不返回时拖住后续资讯。
+
+新增验收：test/crossborder-sources.test.ts、test/crossborder-parsers.test.ts，以及test/topic-client.test.ts的超时/取消回归；发布工具已包含这些检查。
