@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest"
 import { filterCommerceLinks } from "../shared/commerce"
+import { filterResearchLinks } from "../shared/product-research"
+
+describe("选品分析工具导航", () => {
+  it("按国家查找榜单，并保留各自的官方目标地址", () => {
+    expect(filterResearchLinks("all", "日本").map(link => link.url)).toEqual(["https://www.amazon.co.jp/gp/bestsellers"])
+    expect(filterResearchLinks("all", "谷歌 趋势").map(link => link.url)).toEqual(["https://trends.google.com/"])
+  })
+
+  it("分类与搜索同时生效，无匹配不会显示无关的工具", () => {
+    expect(filterResearchLinks("crowdfunding", " KICKSTARTER ").map(link => link.url)).toEqual(["https://www.kickstarter.com/"])
+    expect(filterResearchLinks("rankings", "Kickstarter")).toEqual([])
+    expect(filterResearchLinks("all", "不存在的工具")).toEqual([])
+  })
+})
 
 describe("跨境电商导航筛选", () => {
   it("提供可用的国家与入口筛选，而非把卖家入口当作购物网站", () => {

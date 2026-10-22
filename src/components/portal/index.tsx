@@ -16,6 +16,7 @@ import type { LayoutEditor } from "./layout"
 import { ColumnChoiceDialog, TopicDialog } from "./topics"
 import { TopicFeed } from "./topic-feed"
 import { CommerceDirectory } from "./commerce"
+import { ProductResearch } from "./product-research"
 import { useTopics } from "./use-topics"
 import { useAccount } from "~/hooks/useAccount"
 import { useDark } from "~/hooks/useDark"
@@ -36,7 +37,7 @@ const navigation = [
 const titles: Record<ColumnID, string> = { hottest: "今日热点", realtime: "实时快讯", tech: "科技资讯", finance: "财经动态", china: "国内热点", world: "国际视野", focus: "我的关注", updated: "来源更新", sports: "体育资讯" }
 const defaultLayout = emptyLayout()
 
-export function Portal({ column, directory = false }: { column: ColumnID, directory?: boolean }) {
+export function Portal({ column, directory }: { column: ColumnID, directory?: "platforms" | "research" }) {
   const account = useAccount()
   const navigate = useNavigate()
   const layout = account.preferences.layout ?? defaultLayout
@@ -49,7 +50,7 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
   const [topicRefresh, setTopicRefresh] = useState(0)
   const currentTopic = !directory && column === "hottest" ? topics.settings.topics.find(t => t.id === topics.settings.activeId) : undefined
   const currentModule = !directory && column === "hottest" ? layout.modules.find(m => m.id === layout.activeModule) : undefined
-  const pageTitle = directory ? "跨境电商选型" : currentTopic?.name ?? currentModule?.name ?? titles[column]
+  const pageTitle = directory === "research" ? "选品分析" : directory ? "跨境平台" : currentTopic?.name ?? currentModule?.name ?? titles[column]
   const [platform, setPlatform] = useState<SourceID | "all">("all")
   const [query, setQuery] = useState("")
   const [ranking, setRanking] = useState<SourceID>("baidu")
@@ -118,7 +119,7 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
 
   return (
     <div className={`portal-shell${directory ? " commerce-page" : ""}`}>
-      <a href="#news-content" className="skip-link">{directory ? "跳到站点导航" : "跳到资讯内容"}</a>
+      <a href="#news-content" className="skip-link">{directory === "research" ? "跳到选品分析" : directory ? "跳到站点导航" : "跳到资讯内容"}</a>
       <aside className="portal-sidebar">
         <Link to="/" className="portal-brand" aria-label="京漫头条首页" onClick={clearModule}>
           <img src="/icon.svg" alt="" />
@@ -128,6 +129,14 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
           </span>
         </Link>
         <nav aria-label="主导航" className="sidebar-nav">
+          <Link to="/selection" className={`sidebar-link commerce-sidebar${directory === "platforms" ? " active" : ""}`} aria-current={directory === "platforms" ? "page" : undefined}>
+            <span className="i-ph:storefront" aria-hidden="true" />
+            <span>跨境平台</span>
+          </Link>
+          <Link to="/product-research" className={`sidebar-link commerce-sidebar${directory === "research" ? " active" : ""}`} aria-current={directory === "research" ? "page" : undefined}>
+            <span className="i-ph:chart-bar" aria-hidden="true" />
+            <span>选品分析</span>
+          </Link>
           {navigation.map(item => (
             <Link key={item.id} to="/c/$column" params={{ column: item.id }} onClick={clearModule} className={`sidebar-link ${!directory && column === item.id && !currentModule && !currentTopic ? "active" : ""}`} aria-current={!directory && column === item.id && !currentModule && !currentTopic ? "page" : undefined}>
               <span className={item.icon} aria-hidden="true" />
@@ -135,10 +144,6 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
               {item.id === "focus" && focusSources.length > 0 && <small>{focusSources.length}</small>}
             </Link>
           ))}
-          <Link to="/selection" className={`sidebar-link commerce-sidebar${directory ? " active" : ""}`} aria-current={directory ? "page" : undefined}>
-            <span className="i-ph:storefront" aria-hidden="true" />
-            <span>跨境电商选型</span>
-          </Link>
           <div className="custom-sidebar">
             {layout.modules.length > 0 && <p className="custom-sidebar-title">我的栏目</p>}
             {layout.modules.map(module => (
@@ -225,7 +230,7 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
           <div className="header-actions">
             <label className="portal-search">
               <span className="i-ph:magnifying-glass" aria-hidden="true" />
-              <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={directory ? "搜索国家、平台或工具" : "搜索资讯或平台"} aria-label={directory ? "搜索电商国家、平台或工具" : "搜索当前资讯或平台"} />
+              <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={directory === "research" ? "搜索工具、国家或平台" : directory ? "搜索国家、平台或工具" : "搜索资讯或平台"} aria-label={directory === "research" ? "搜索选品分析工具" : directory ? "搜索电商国家、平台或工具" : "搜索当前资讯或平台"} />
             </label>
             {!directory && (
               <button
@@ -248,7 +253,7 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
         <AccountStatus />
 
         {directory
-          ? <CommerceDirectory query={query} clearSearch={() => setQuery("")} />
+          ? directory === "research" ? <ProductResearch query={query} clearSearch={() => setQuery("")} /> : <CommerceDirectory query={query} clearSearch={() => setQuery("")} />
           : currentTopic
             ? (
                 <TopicFeed
@@ -383,7 +388,7 @@ export function Portal({ column, directory = false }: { column: ColumnID, direct
                 </>
               )}
         <footer className="portal-footer">
-          <span>{directory ? "官方电商网站导航 · 点击入口前往原网站" : "资讯来源于各平台公开信息 · 点击标题阅读原文"}</span>
+          <span>{directory === "research" ? "选品工具导航 · 点击入口前往原网站" : directory ? "官方电商网站导航 · 点击入口前往原网站" : "资讯来源于各平台公开信息 · 点击标题阅读原文"}</span>
           <span>
             京漫头条 ©
             {new Date().getFullYear()}

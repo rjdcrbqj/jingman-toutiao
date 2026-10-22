@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SelectionRouteImport } from './routes/selection'
+import { Route as ProductResearchRouteImport } from './routes/product-research'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CColumnRouteImport } from './routes/c.$column'
 
 const SelectionRoute = SelectionRouteImport.update({
   id: '/selection',
   path: '/selection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductResearchRoute = ProductResearchRouteImport.update({
+  id: '/product-research',
+  path: '/product-research',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -31,30 +37,34 @@ const CColumnRoute = CColumnRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
   '/c/$column': typeof CColumnRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
   '/c/$column': typeof CColumnRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
   '/c/$column': typeof CColumnRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/selection' | '/c/$column'
+  fullPaths: '/' | '/product-research' | '/selection' | '/c/$column'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/selection' | '/c/$column'
-  id: '__root__' | '/' | '/selection' | '/c/$column'
+  to: '/' | '/product-research' | '/selection' | '/c/$column'
+  id: '__root__' | '/' | '/product-research' | '/selection' | '/c/$column'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ProductResearchRoute: typeof ProductResearchRoute
   SelectionRoute: typeof SelectionRoute
   CColumnRoute: typeof CColumnRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/selection'
       fullPath: '/selection'
       preLoaderRoute: typeof SelectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/product-research': {
+      id: '/product-research'
+      path: '/product-research'
+      fullPath: '/product-research'
+      preLoaderRoute: typeof ProductResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ProductResearchRoute: ProductResearchRoute,
   SelectionRoute: SelectionRoute,
   CColumnRoute: CColumnRoute,
 }

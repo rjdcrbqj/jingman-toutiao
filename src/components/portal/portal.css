@@ -55,6 +55,16 @@
 .commerce-empty > span { display: block; margin: 0 auto 14px; width: 30px; height: 30px; color: var(--portal-muted); }
 .commerce-empty h3 { font-size: 17px; font-weight: 600; }
 .commerce-empty p { color: var(--portal-muted); font-size: 13px; margin: 8px 0 18px; }
+.research-heading { margin-block: 18px; }
+.research-link-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.research-link { display: flex; align-items: flex-start; gap: 12px; padding: 17px 13px; border: 1px solid transparent; border-radius: 9px; color: var(--portal-text); min-width: 0; }
+.research-link:hover { background: var(--portal-hover); border-color: var(--portal-line); }
+.research-badge { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; font-size: 26px; line-height: 1; font-weight: 750; }
+.research-copy { min-width: 0; flex: 1; }
+.research-copy strong { display: block; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.research-copy > span { display: block; color: var(--portal-muted); font-size: 11px; line-height: 1.8; margin-top: 5px; }
+.research-copy img { display: block; margin-top: 8px; border-radius: 2px; }
+.research-link > .commerce-external { margin-top: 5px; }
 @media (max-width: 1100px) { .commerce-intro { padding: 22px; } .commerce-intro h2 { font-size: 22px; } }
 @media (max-width: 760px) {
   .commerce-sidebar { font-size: 12px; gap: 6px; }
@@ -78,6 +88,8 @@
   .commerce-link-copy strong { font-size: 12px; }
   .commerce-link-copy small { font-size: 9px; }
   .commerce-external { display: none; }
+  .research-link-grid { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .research-link { padding: 14px 10px; }
 }
 html:not(.dark) {
   --portal-bg: #f3f5f7;
