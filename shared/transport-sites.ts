@@ -1,4 +1,5 @@
 import { transportCoverage } from "./transport-coverage"
+import { additionalTransportSites, logisticsDirectoryEntries } from "./transport-logistics"
 
 export interface TransportSite {
   id: string
@@ -9,7 +10,7 @@ export interface TransportSite {
   keywords: string
 }
 
-export const transportSites: TransportSite[] = [
+const originalTransportSites: TransportSite[] = [
   {
     id: "btdhwc",
     label: "宝通达海外仓",
@@ -316,6 +317,24 @@ export const transportSites: TransportSite[] = [
   },
 ]
 
+const combinedNames: Record<string, string> = {
+  zpai: "众包物流 / 众派海外仓",
+  amassecom: "美设跨境 / 海外仓",
+  jdl: "京东物流 / 海外仓",
+  btdhwc: "宝通达物流 / 海外仓",
+  dicang: "嘀嗒嘀物流科技 / 海外仓",
+  xuansihwc: "炫思速运 / 南非海外仓",
+  sziil: "中南通达物流 / 海外仓",
+  jlwl: "嘉霖物流 / 供应链",
+  jichufuwu: "壹合国际 / Logistar壹仓",
+}
+
+export const transportSites: TransportSite[] = [...originalTransportSites, ...additionalTransportSites].map(site => ({
+  ...site,
+  label: combinedNames[site.id] || site.label,
+  keywords: `${site.keywords} ${site.label} ${logisticsDirectoryEntries.filter(entry => entry.siteId === site.id).map(entry => `${entry.name} ${entry.sourceId}`).join(" ")}`,
+}))
+
 export interface TransportFilters {
   scope: "destinations" | "warehouses"
   match: "any" | "all"
@@ -341,7 +360,7 @@ export function filterTransportSites(query: string, filters: TransportFilters = 
   const tokens = query.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean)
   return transportSites.filter((site) => {
     const coverage = transportCoverage[site.id]
-    const search = `${site.keywords} ${coverage.destinations.join(" ")} ${coverage.warehouses.join(" ")}`.toLowerCase()
+    const search = `${site.label} ${site.description} ${site.keywords} ${coverage.destinations.join(" ")} ${coverage.warehouses.join(" ")}`.toLowerCase()
     if (!tokens.every(token => search.includes(token))) return false
     const countries = coverage[filters.scope]
     const matches = (country: string) => country === "待确认" ? countries.length === 0 : countries.includes(country)

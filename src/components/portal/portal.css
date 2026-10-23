@@ -413,3 +413,5 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
   .transport-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .transport-country-options button { min-height: 36px; padding: 7px 10px; }
 }
+
+.transport-coverage details a + a { margin-left: 12px; }

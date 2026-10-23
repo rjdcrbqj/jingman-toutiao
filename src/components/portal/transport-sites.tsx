@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { transportCoverage } from "@shared/transport-coverage"
+import { logisticsDirectoryEntries } from "@shared/transport-logistics"
 import { defaultTransportFilters, filterTransportSites, parseTransportFilters, transportCountryOptions, transportFilterKey, transportSites } from "@shared/transport-sites"
 import type { TransportFilters } from "@shared/transport-sites"
 
@@ -32,7 +33,13 @@ export function TransportDirectory({ query, clearSearch }: { query: string, clea
         <div>
           <p className="commerce-eyebrow">连接跨境物流与海外仓服务</p>
           <h2>跨境运输与海外仓导航</h2>
-          <p>搜索货代企业、海外仓及相关运输服务。</p>
+          <p>
+            已覆盖 AMZ123 找物流目录全部
+            {" "}
+            {logisticsDirectoryEntries.length}
+            {" "}
+            条记录，与原有海外仓合并去重。更新于 2026-10-23。
+          </p>
         </div>
         <div className="commerce-intro-count">
           <strong>{transportSites.length}</strong>
@@ -144,6 +151,8 @@ export function TransportDirectory({ query, clearSearch }: { query: string, clea
                         <summary>查看范围依据</summary>
                         <p>{transportCoverage[site.id].note}</p>
                         <a href={transportCoverage[site.id].source} target="_blank" rel="noopener noreferrer">企业资料页 ↗</a>
+                        {transportCoverage[site.id].logisticsSource && <a href={transportCoverage[site.id].logisticsSource} target="_blank" rel="noopener noreferrer">物流资料页 ↗</a>}
+                        {transportCoverage[site.id].destinationSource && <a href={transportCoverage[site.id].destinationSource} target="_blank" rel="noopener noreferrer">物流地区标签来源 ↗</a>}
                         <small>
                           整理于
                           {transportCoverage[site.id].checkedAt}
@@ -157,7 +166,7 @@ export function TransportDirectory({ query, clearSearch }: { query: string, clea
               </div>
             </section>
           )}
-      <p className="commerce-footnote">企业标志与服务范围来自公开企业资料页。运输包含跨境运输及当地派送；未列明范围标为“待确认”。资料披露不代表实时可承运，具体路线、货型及报价请向企业确认。部分入口为企业资料页，已在卡片中标明。</p>
+      <p className="commerce-footnote">企业标志来自公开企业资料页；补充的运输地区按 AMZ123 找物流目录的地区标签收录，仓库地点另据企业介绍整理。运输包含跨境运输及当地派送；未列明范围标为“待确认”。资料披露不代表实时可承运，具体路线、货型及报价请向企业确认。部分入口为企业资料页，已在卡片中标明。</p>
     </main>
   )
 }

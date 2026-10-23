@@ -1,3 +1,5 @@
+import { logisticsCoverage } from "./transport-logistics"
+
 export interface TransportCoverage {
   logo: string
   source: string
@@ -5,10 +7,12 @@ export interface TransportCoverage {
   destinations: string[]
   warehouses: string[]
   note: string
+  destinationSource?: string
+  logisticsSource?: string
 }
 
 // Public company profile disclosures; warehouse presence never implies delivery coverage.
-export const transportCoverage: Record<string, TransportCoverage> = {
+const originalCoverage: Record<string, TransportCoverage> = {
   jdl: {
     logo: "/transport-logos/jdl.webp",
     source: "https://www.amz123.com/jdl",
@@ -465,4 +469,19 @@ export const transportCoverage: Record<string, TransportCoverage> = {
     warehouses: [],
     note: "美国加拿大国际物流一站式服务；未明确各国仓库位置",
   },
+}
+
+export const transportCoverage: Record<string, TransportCoverage> = { ...originalCoverage }
+for (const [id, incoming] of Object.entries(logisticsCoverage)) {
+  const current = originalCoverage[id]
+  transportCoverage[id] = current
+    ? {
+        ...current,
+        destinations: [...new Set([...current.destinations, ...incoming.destinations])],
+        warehouses: [...new Set([...current.warehouses, ...incoming.warehouses])],
+        logisticsSource: incoming.source,
+        destinationSource: incoming.destinationSource,
+        note: `${current.note}。补充物流资料：${incoming.note}`,
+      }
+    : incoming
 }

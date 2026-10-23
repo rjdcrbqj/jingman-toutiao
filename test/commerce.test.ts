@@ -4,9 +4,26 @@ import { filterResearchLinks } from "../shared/product-research"
 
 import { filterSupplySites } from "../shared/supply-sites"
 
-import { defaultTransportFilters, filterTransportSites, parseTransportFilters } from "../shared/transport-sites"
+import { logisticsDirectoryEntries } from "../shared/transport-logistics"
+import { transportCoverage } from "../shared/transport-coverage"
+import { defaultTransportFilters, filterTransportSites, parseTransportFilters, transportSites } from "../shared/transport-sites"
 
 describe("跨境运输导航", () => {
+  it("覆盖找物流完整93条来源，合并同企业重复入口且保留名称搜索", () => {
+    expect(logisticsDirectoryEntries).toHaveLength(93)
+    expect(new Set(logisticsDirectoryEntries.map(entry => entry.sourceId)).size).toBe(93)
+    for (const entry of logisticsDirectoryEntries) {
+      expect(transportSites.some(site => site.id === entry.siteId), entry.sourceId).toBe(true)
+      expect(filterTransportSites(entry.name).some(site => site.id === entry.siteId), entry.name).toBe(true)
+      expect(transportCoverage[entry.siteId].logo).toMatch(/^\/transport-logos\/[\w-]+\.webp$/)
+    }
+    expect(filterTransportSites("凯琦")).toHaveLength(1)
+    expect(filterTransportSites("联合运通")).toHaveLength(1)
+    expect(filterTransportSites("众包")[0].id).toBe(filterTransportSites("众派")[0].id)
+    expect(filterTransportSites("云途物流")[0].id).not.toBe(filterTransportSites("云途货运")[0].id)
+    expect(filterTransportSites("大森林", { ...defaultTransportFilters, countries: ["日本"] })).toHaveLength(1)
+    expect(filterTransportSites("大森林 FBA")).toHaveLength(1)
+  })
   it("运输与仓库分开筛选，多选可匹配任意或全部目的地，并与搜索叠加", () => {
     const filters = { ...defaultTransportFilters, countries: ["美国", "加拿大"] }
     expect(filterTransportSites("邑通达", filters)).toHaveLength(1)
@@ -24,7 +41,7 @@ describe("跨境运输导航", () => {
     expect(parseTransportFilters("{\"scope\":\"invalid\",\"countries\":[\"美国\"]}")).toEqual(defaultTransportFilters)
   })
   it("合并重复推荐项，并按真实企业名称搜索", () => {
-    expect(filterTransportSites("")).toHaveLength(38)
+    expect(filterTransportSites("")).toHaveLength(120)
     expect(filterTransportSites("优仓")).toHaveLength(1)
     expect(filterTransportSites("枫筝").map(site => site.url)).toEqual(["https://www.mkite.cn/"])
   })
