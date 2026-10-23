@@ -1,3 +1,5 @@
+import { transportCoverage } from "./transport-coverage"
+
 export interface TransportSite {
   id: string
   label: string
@@ -314,7 +316,35 @@ export const transportSites: TransportSite[] = [
   },
 ]
 
-export function filterTransportSites(query: string): TransportSite[] {
+export interface TransportFilters {
+  scope: "destinations" | "warehouses"
+  match: "any" | "all"
+  countries: string[]
+}
+
+export const transportFilterKey = "jingman-transport-filters-v1"
+export const defaultTransportFilters: TransportFilters = { scope: "destinations", match: "any", countries: [] }
+export const transportCountries = [...new Set(Object.values(transportCoverage).flatMap(site => [...site.destinations, ...site.warehouses]))].sort((a, b) => a.localeCompare(b, "zh-CN"))
+export const transportCountryOptions = [...transportCountries, "待确认"]
+
+export function parseTransportFilters(raw: string | null): TransportFilters {
+  try {
+    const value = JSON.parse(raw || "null")
+    if (!value || !["destinations", "warehouses"].includes(value.scope) || !["any", "all"].includes(value.match) || !Array.isArray(value.countries)) return { ...defaultTransportFilters, countries: [] }
+    return { scope: value.scope, match: value.match, countries: [...new Set<string>(value.countries.filter((country: unknown) => typeof country === "string" && transportCountryOptions.includes(country)))] }
+  } catch {
+    return { ...defaultTransportFilters, countries: [] }
+  }
+}
+
+export function filterTransportSites(query: string, filters: TransportFilters = defaultTransportFilters): TransportSite[] {
   const tokens = query.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean)
-  return transportSites.filter(site => tokens.every(token => site.keywords.toLowerCase().includes(token)))
+  return transportSites.filter((site) => {
+    const coverage = transportCoverage[site.id]
+    const search = `${site.keywords} ${coverage.destinations.join(" ")} ${coverage.warehouses.join(" ")}`.toLowerCase()
+    if (!tokens.every(token => search.includes(token))) return false
+    const countries = coverage[filters.scope]
+    const matches = (country: string) => country === "待确认" ? countries.length === 0 : countries.includes(country)
+    return filters.countries.length === 0 || (filters.match === "all" ? filters.countries.every(matches) : filters.countries.some(matches))
+  })
 }

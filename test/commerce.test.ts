@@ -4,9 +4,25 @@ import { filterResearchLinks } from "../shared/product-research"
 
 import { filterSupplySites } from "../shared/supply-sites"
 
-import { filterTransportSites } from "../shared/transport-sites"
+import { defaultTransportFilters, filterTransportSites, parseTransportFilters } from "../shared/transport-sites"
 
 describe("跨境运输导航", () => {
+  it("运输与仓库分开筛选，多选可匹配任意或全部目的地，并与搜索叠加", () => {
+    const filters = { ...defaultTransportFilters, countries: ["美国", "加拿大"] }
+    expect(filterTransportSites("邑通达", filters)).toHaveLength(1)
+    expect(filterTransportSites("邑通达", { ...filters, match: "all" })).toHaveLength(1)
+    expect(filterTransportSites("天诚", { ...filters, match: "all" })).toHaveLength(0)
+    expect(filterTransportSites("天诚", filters)).toHaveLength(1)
+    expect(filterTransportSites("Concord", { ...filters, countries: ["美国"] })).toHaveLength(0)
+    expect(filterTransportSites("Concord", { ...filters, scope: "warehouses", countries: ["美国"] })).toHaveLength(1)
+    expect(filterTransportSites("Concord", { ...filters, countries: ["待确认"] })).toHaveLength(1)
+    expect(filterTransportSites("Octopia", { ...filters, scope: "warehouses", countries: ["法国"] })).toHaveLength(0)
+  })
+  it("本机筛选设置损坏时恢复默认，忽略未知国家并去重", () => {
+    expect(parseTransportFilters("invalid")).toEqual(defaultTransportFilters)
+    expect(parseTransportFilters("{\"scope\":\"warehouses\",\"match\":\"all\",\"countries\":[\"美国\",\"美国\",\"虚构国家\"]}")).toEqual({ scope: "warehouses", match: "all", countries: ["美国"] })
+    expect(parseTransportFilters("{\"scope\":\"invalid\",\"countries\":[\"美国\"]}")).toEqual(defaultTransportFilters)
+  })
   it("合并重复推荐项，并按真实企业名称搜索", () => {
     expect(filterTransportSites("")).toHaveLength(38)
     expect(filterTransportSites("优仓")).toHaveLength(1)

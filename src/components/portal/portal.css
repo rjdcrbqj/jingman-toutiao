@@ -375,3 +375,41 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .topic-search-heading input { accent-color: var(--portal-accent); }
 .topic-web-search { border: 1px solid var(--portal-line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
 .topic-web-search strong { color: var(--portal-accent); }
+
+/* Transport destinations and warehouse locations are independent disclosures. */
+.transport-filters { margin-top: 18px; padding: 22px; }
+.transport-filter-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.transport-filter-top h3 { font-size: 16px; font-weight: 650; }
+.transport-reset { color: var(--portal-accent); font-size: 12px; padding: 6px 0; }
+.transport-filter-row { display: flex; flex-wrap: wrap; gap: 18px 38px; margin: 16px 0; }
+.transport-filter-row fieldset { display: flex; flex-wrap: wrap; gap: 12px 18px; min-width: 0; }
+.transport-filter-row legend { color: var(--portal-faint); font-size: 11px; margin-bottom: 9px; }
+.transport-filter-row label { display: inline-flex; align-items: center; gap: 6px; color: var(--portal-muted); font-size: 12px; cursor: pointer; }
+.transport-filter-row input { accent-color: var(--portal-accent); }
+.transport-country-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.transport-country-options button { border: 1px solid var(--portal-line); border-radius: 6px; padding: 7px 12px; font-size: 12px; color: var(--portal-muted); }
+.transport-country-options button:hover { background: var(--portal-hover); }
+.transport-country-options button[aria-pressed="true"] { color: var(--portal-accent); border-color: var(--portal-accent); background: var(--portal-accent-soft); }
+.transport-filter-hint { color: var(--portal-faint); font-size: 11px; line-height: 1.9; margin-top: 13px; }
+.transport-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.transport-card { border: 1px solid var(--portal-line); border-radius: 10px; min-width: 0; }
+.transport-logo { flex: 0 0 64px; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 7px; background: #fff; overflow: hidden; }
+.transport-logo img { width: 100%; height: 100%; object-fit: contain; }
+.transport-logo-missing::after { content: "标志暂不可用"; font-size: 10px; color: #63717e; text-align: center; }
+.transport-coverage { padding: 0 13px 14px; font-size: 11px; line-height: 1.8; }
+.transport-coverage > p { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 7px; margin: 5px 0; }
+.transport-coverage > p > span { color: var(--portal-faint); }
+.transport-coverage strong { font-weight: 450; color: var(--portal-muted); overflow-wrap: anywhere; }
+.transport-coverage details { margin-top: 10px; color: var(--portal-faint); }
+.transport-coverage summary { cursor: pointer; width: fit-content; }
+.transport-coverage details > p { margin-top: 8px; }
+.transport-coverage details a { display: inline-block; color: var(--portal-accent); margin-top: 5px; }
+.transport-coverage small { display: block; font-size: 10px; margin-top: 4px; }
+@media (max-width: 760px) {
+  .transport-filters { padding: 17px 14px; }
+  .transport-filter-top { align-items: flex-start; }
+  .transport-filter-top h3 { font-size: 14px; }
+  .transport-reset { font-size: 11px; padding: 1px 0; }
+  .transport-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .transport-country-options button { min-height: 36px; padding: 7px 10px; }
+}
