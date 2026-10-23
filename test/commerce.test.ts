@@ -4,6 +4,20 @@ import { filterResearchLinks } from "../shared/product-research"
 
 import { filterSupplySites } from "../shared/supply-sites"
 
+import { filterTransportSites } from "../shared/transport-sites"
+
+describe("跨境运输导航", () => {
+  it("合并重复推荐项，并按真实企业名称搜索", () => {
+    expect(filterTransportSites("")).toHaveLength(38)
+    expect(filterTransportSites("优仓")).toHaveLength(1)
+    expect(filterTransportSites("枫筝").map(site => site.url)).toEqual(["https://www.mkite.cn/"])
+  })
+  it("缺少明确官网时展示资料页，不编造官网地址", () => {
+    expect(filterTransportSites("Concord").map(site => [site.url, site.kind])).toEqual([["https://www.amz123.com/concord", "profile"]])
+    expect(filterTransportSites("不存在的企业")).toEqual([])
+  })
+})
+
 describe("货源网站搜索", () => {
   it("按供应商名称找到直接入口，排除推广跳转链接", () => {
     expect(filterSupplySites(" 赛盈 ").map(site => site.url)).toEqual(["https://www.saleyee.com/"])
