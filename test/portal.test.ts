@@ -7,6 +7,16 @@ function response(id: string, items: Partial<NewsItem>[]): SourceResponse {
 }
 
 describe("公共资讯流", () => {
+  it("今日热点优先跨境和AI来源，平台栏顺序同步决定资讯交错顺序", () => {
+    const ids = getViewSources("hottest", [])
+    expect(ids.slice(0, 8)).toEqual(["amz123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder", "aihot", "xiaoyuzhou-ai"])
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain("baidu")
+    expect(ids).toContain("wallstreetcn-hot")
+    expect(mergeNews(ids.map(id => response(id, [{}]))).map(entry => entry.sourceId)).toEqual(ids)
+    expect(getViewSources("focus", ["weibo", "amz123"])).toEqual(["weibo", "amz123"])
+    expect(getViewSources("realtime", [])[0]).toBe("cls-telegraph")
+  })
   it("交错展示来源，按原文地址去重，并移除非网页链接", () => {
     const result = mergeNews([
       response("baidu", [{ title: "甲", url: "https://example.com/one" }, { title: "乙" }]),
