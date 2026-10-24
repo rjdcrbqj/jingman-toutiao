@@ -1,4 +1,8 @@
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { createGenerator } from "unocss"
+import unoConfig from "../uno.config"
 import type { NewsItem, SourceID, SourceResponse } from "../shared/types"
 import { articleImage, articleSummary, getViewSources, mergeNews, navigation, safeWebUrl } from "../shared/portal"
 
@@ -52,6 +56,29 @@ describe("公共资讯流", () => {
   it("侧边栏仅保留今日热点与我的关注，去除实时快讯等固定栏目", () => {
     expect(navigation.map(item => item.id)).toEqual(["hottest", "focus"])
     expect(navigation.map(item => item.label)).toEqual(["今日热点", "我的关注"])
+  })
+
+  it("shared 数据文件中的图标类名在 UnoCSS 扫描范围内并生成对应 CSS", async () => {
+    // 回归：UnoCSS 默认只扫描 .tsx/.jsx/.vue 等文件；shared/ 下的纯 .ts 数据文件
+    // 携带图标类名（如 shared/portal.ts 的 i-ph:house-fill），必须显式纳入扫描，
+    // 否则图标 CSS 静默缺失（今日热点/众筹灵感图标曾因此消失）。
+    const pipeline = unoConfig.content?.pipeline
+    const include = pipeline && typeof pipeline === "object" ? pipeline.include : undefined
+    const rules = Array.isArray(include) ? include : include ? [include] : []
+    const dataFiles = ["shared/portal.ts", "shared/product-research.ts"]
+    for (const file of dataFiles) {
+      expect(rules.some(rule => typeof rule === "string" ? file.includes(rule) : rule.test(file)), `${file} 不在 UnoCSS 扫描范围内`).toBe(true)
+    }
+    const uno = await createGenerator(unoConfig)
+    for (const file of dataFiles) {
+      const source = await readFile(join(process.cwd(), file), "utf8")
+      const icons = [...new Set([...source.matchAll(/\bi-[a-z0-9]+:[a-z0-9-]+/g)].map(m => m[0]))]
+      expect(icons.length, `${file} 未找到图标类名`).toBeGreaterThan(0)
+      const { css } = await uno.generate(source)
+      for (const icon of icons) {
+        expect(css, `${icon} 未生成 CSS 规则`).toContain(icon.replace(/:/g, "\\:"))
+      }
+    }
   })
 
   it("关注列表沿用合法来源并解析旧别名，分类只返回相关来源", () => {

@@ -5,6 +5,17 @@ import { sources } from "./shared/sources"
 export default defineConfig({
   mergeSelectors: false,
   transformers: [transformerDirectives(), transformerVariantGroup()],
+  content: {
+    pipeline: {
+      // UnoCSS 默认只扫描 .tsx/.jsx/.vue 等文件；shared/ 下的纯 .ts 数据文件
+      // 携带图标类名（如 shared/portal.ts 的 i-ph:house-fill），必须显式纳入扫描，
+      // 否则图标 CSS 静默缺失。
+      include: [
+        /\.(vue|svelte|[jt]sx|vine.ts|mdx?|astro|elm|php|phtml|marko|html)($|\?)/,
+        /(^|[/\\])shared[/\\][^/\\]+\.ts$/,
+      ],
+    },
+  },
   presets: [
     presetWind3(),
     presetIcons({
