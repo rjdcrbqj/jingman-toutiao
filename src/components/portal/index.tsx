@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useAtomValue } from "jotai"
 import { sources } from "@shared/sources"
-import { getViewSources, mergeNews, quickSources } from "@shared/portal"
+import { getViewSources, mergeNews, navigation, quickSources } from "@shared/portal"
 import type { PortalLayout } from "@shared/portal-layout"
 import type { Topic } from "@shared/topic"
 import { emptyLayout, layoutSources, moveItem, validateLayout } from "@shared/portal-layout"
@@ -27,15 +27,6 @@ import { focusSourcesAtom } from "~/atoms"
 import { AccountButton, AccountDialog, AccountStatus } from "~/components/account"
 import "./portal.css"
 
-const navigation = [
-  { id: "hottest", label: "今日热点", icon: "i-ph:house-fill" },
-  { id: "realtime", label: "实时快讯", icon: "i-ph:clock-countdown" },
-  { id: "tech", label: "科技", icon: "i-ph:circles-four" },
-  { id: "finance", label: "财经", icon: "i-ph:chart-bar" },
-  { id: "china", label: "国内", icon: "i-ph:globe-hemisphere-east" },
-  { id: "world", label: "国际", icon: "i-ph:globe" },
-  { id: "focus", label: "我的关注", icon: "i-ph:user-circle" },
-] as const
 const titles: Record<ColumnID, string> = { hottest: "今日热点", realtime: "实时快讯", tech: "科技资讯", finance: "财经动态", china: "国内热点", world: "国际视野", focus: "我的关注", updated: "来源更新", sports: "体育资讯" }
 const defaultLayout = emptyLayout()
 

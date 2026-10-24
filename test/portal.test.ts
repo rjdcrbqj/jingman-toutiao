@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { NewsItem, SourceID, SourceResponse } from "../shared/types"
-import { articleImage, articleSummary, getViewSources, mergeNews, safeWebUrl } from "../shared/portal"
+import { articleImage, articleSummary, getViewSources, mergeNews, navigation, safeWebUrl } from "../shared/portal"
 
 function response(id: string, items: Partial<NewsItem>[]): SourceResponse {
   return { id: id as SourceID, status: "success", updatedTime: 1700000000000, items: items.map((item, i) => ({ id: i, title: `${id} ${i}`, url: `https://example.com/${id}/${i}`, ...item })) }
@@ -47,6 +47,11 @@ describe("公共资讯流", () => {
     ], { sortByTime: true })
     expect(result.map(entry => entry.item.id)).toEqual(["newer", "older"])
     expect(result[0].item.pubDate).toBe(1700000300000)
+  })
+
+  it("侧边栏仅保留今日热点与我的关注，去除实时快讯等固定栏目", () => {
+    expect(navigation.map(item => item.id)).toEqual(["hottest", "focus"])
+    expect(navigation.map(item => item.label)).toEqual(["今日热点", "我的关注"])
   })
 
   it("关注列表沿用合法来源并解析旧别名，分类只返回相关来源", () => {
