@@ -35,6 +35,7 @@ declare module 'glob:./sources/{*.ts,**/index.ts}' {
   export const mktnews: typeof import('./sources/mktnews')
   export const mofcom: typeof import('./sources/mofcom')
   export const nowcoder: typeof import('./sources/nowcoder')
+  export const policy: typeof import('./sources/policy')
   export const pcbeta: typeof import('./sources/pcbeta')
   export const producthunt: typeof import('./sources/producthunt')
   export const qqvideo: typeof import('./sources/qqvideo')

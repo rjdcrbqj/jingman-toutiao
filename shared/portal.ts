@@ -10,7 +10,7 @@ export interface FeedEntry {
 }
 
 export const featuredSources = ["baidu", "weibo", "bilibili-hot-search", "amz123", "cls-hot", "ithome", "github-trending-today"] as SourceID[]
-export const hottestPrioritySources = ["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder"] as SourceID[]
+export const hottestPrioritySources = ["policy", "amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "xiaoyuzhou-crossborder"] as SourceID[]
 export const quickSources = ["cls-telegraph", "amz123", "aihot", "wallstreetcn-quick"] as SourceID[]
 export const navigation = [
   { id: "hottest", label: "今日热点", icon: "i-ph:house-fill" },

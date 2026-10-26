@@ -18,6 +18,13 @@ it("旧设备的今日热点列表排除非跨境来源并保留跨境来源顺�
 })
 
 describe("自定义平台与栏目", () => {
+  it("旧商务部热点入口升级为首位政策发布，去重且保留其他平台顺序和明确清空设置", () => {
+    const layout = validateLayout({ version: 1, views: { hottest: ["amz123", "dny123", "mofcom", "policy"] }, modules: [] })
+    expect(layoutSources("hottest", [], layout)).toEqual(["policy", "amz123", "dny123"])
+    expect(layout.views.hottest).toEqual(["amz123", "dny123", "mofcom", "policy"])
+    expect(layoutSources("hottest", [], { ...layout, views: { hottest: [] } })).toEqual([])
+    expect(layoutSources("hottest", [], { ...layout, views: { hottest: ["amz123", "policy"] } })).toEqual(["amz123", "policy"])
+  })
   it("移动微博到百度前面，保留其他平台的顺序且不改变输入", () => {
     const ids = ["baidu", "weibo", "ithome"]
     expect(moveItem(ids, "weibo", "baidu")).toEqual(["weibo", "baidu", "ithome"])

@@ -15,7 +15,8 @@ describe("跨境资讯来源接入", () => {
   it("主题默认获取新增资讯订阅，保持旧热点列表为可选，不将订阅匹配当站内搜索", () => {
     const select = Reflect.get(topic, "topicFeedSources")
     expect(select).toBeTypeOf("function")
-    expect(select(["cifnews", "ikjzd", "marketplacepulse", "mofcom", "weibo"], false)).toEqual(["cifnews", "ikjzd", "marketplacepulse", "mofcom"])
+    expect(select(["policy", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "weibo"], false)).toEqual(["policy", "cifnews", "ikjzd", "marketplacepulse", "mofcom"])
+    expect(select(["mofcom"], false)).toEqual(["mofcom"])
     expect(select(["weibo"], false)).toEqual([])
     expect(select(["cifnews", "weibo"], true)).toEqual(["cifnews", "weibo"])
   })

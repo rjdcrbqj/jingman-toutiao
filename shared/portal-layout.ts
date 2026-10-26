@@ -53,7 +53,9 @@ export function validateLayout(value: unknown): PortalLayout {
 }
 export function layoutSources(view: ColumnID, defaults: SourceID[], layout: PortalLayout): SourceID[] {
   const ids = layout.views[view] ?? defaults
-  return view === "hottest" ? ids.filter(id => hottestPrioritySources.includes(id)) : [...ids]
+  if (view !== "hottest") return [...ids]
+  const migrated = ids.includes("mofcom") ? ["policy" as SourceID, ...ids.filter(id => id !== "mofcom")] : ids
+  return [...new Set(migrated.filter(id => hottestPrioritySources.includes(id)))]
 }
 export function moveItem<T extends string>(items: readonly T[], moving: T, target: T, edge: "before" | "after" = "before"): T[] {
   if (moving === target || !items.includes(moving) || !items.includes(target)) return [...items]

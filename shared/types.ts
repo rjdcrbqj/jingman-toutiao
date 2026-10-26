@@ -92,6 +92,7 @@ export interface NewsItem {
   pubDate?: number | string
   extra?: {
     dateKind?: "published" | "updated"
+    publisher?: string
     datePrecision?: "day" | "second"
     hover?: string
     date?: number | string

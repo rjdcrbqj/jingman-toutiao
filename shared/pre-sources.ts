@@ -13,6 +13,16 @@ const Time = {
 }
 
 export const originSources = {
+  "policy": {
+    name: "政策发布",
+    title: "跨境电商",
+    home: "https://sousuo.www.gov.cn/zcwjk/policyDocumentLibrary?q=跨境电商&t=zhengcelibrary&orpro=",
+    color: "red",
+    type: "realtime",
+    column: "finance",
+    interval: Time.Common,
+    desc: "汇总中国政府网政策文件库收录的商务部、海关总署、税务总局、财政部、人民银行、交通运输部相关政策（含联合发文），并补充商务部近期跨境电商新闻。日期以所链接的官方页面为准，历史政策是否有效以原文及后续公告为准。",
+  },
   "dny123": {
     name: "DNY123",
     title: "跨境头条",

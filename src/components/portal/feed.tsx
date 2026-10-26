@@ -78,7 +78,7 @@ export function NewsRow({ entry, index, followed, onFollow, contextLabel, timeOv
           <div className="news-source">
             <SourceIcon id={entry.sourceId} />
             <span>{source.name}</span>
-            {(subtitleOverride ?? source.title) && <span className="source-subtitle">{subtitleOverride ?? source.title}</span>}
+            {(subtitleOverride ?? entry.item.extra?.publisher ?? source.title) && <span className="source-subtitle">{subtitleOverride ?? entry.item.extra?.publisher ?? source.title}</span>}
           </div>
           <h2>{entry.item.title}</h2>
           {summary && <p className="news-summary">{summary}</p>}
