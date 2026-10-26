@@ -417,3 +417,6 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .transport-coverage details a + a { margin-left: 12px; }
 
 .portal-content-grid.portal-feed-only { grid-template-columns: minmax(0, 1fr); }
+
+.store-guide-icon { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; border-radius: 6px; background: #fff; }
+.store-guide-category { display: inline-block; color: var(--portal-accent); font-size: 10px; margin-top: 5px; }

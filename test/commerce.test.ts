@@ -5,8 +5,25 @@ import { filterResearchLinks } from "../shared/product-research"
 import { filterSupplySites } from "../shared/supply-sites"
 
 import { logisticsDirectoryEntries } from "../shared/transport-logistics"
+import { filterStoreGuides, storeGuides } from "../shared/store-guides"
 import { transportCoverage } from "../shared/transport-coverage"
 import { defaultTransportFilters, filterTransportSites, parseTransportFilters, transportSites } from "../shared/transport-sites"
+
+describe("开店指南", () => {
+  it("完整收录知识大纲18项，链接指向原指南而不是入驻注册或推广页", () => {
+    expect(storeGuides).toHaveLength(18)
+    expect(new Set(storeGuides.map(guide => guide.id)).size).toBe(18)
+    expect(storeGuides.every(guide => new URL(guide.url).hostname === "www.amz123.com" && !new URL(guide.url).search)).toBe(true)
+    expect(filterStoreGuides("虾皮").map(guide => guide.url)).toEqual(["https://www.amz123.com/guide/shopee"])
+    expect(filterStoreGuides("万里汇").map(guide => guide.url)).toEqual(["https://www.amz123.com/guide/worldfirst"])
+  })
+  it("支持服务分类、组合关键词与大小写搜索，找不到时不混入其他内容", () => {
+    expect(filterStoreGuides("收款")).toHaveLength(4)
+    expect(filterStoreGuides("shein 欧盟").map(guide => guide.id)).toEqual(["sheinbantuoguaneu"])
+    expect(filterStoreGuides("物流 清关").map(guide => guide.id)).toEqual(["wuliudagang"])
+    expect(filterStoreGuides("不存在的指南")).toEqual([])
+  })
+})
 
 describe("跨境运输导航", () => {
   it("覆盖找物流完整93条来源，合并同企业重复入口且保留名称搜索", () => {
