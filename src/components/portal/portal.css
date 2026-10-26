@@ -415,3 +415,5 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 }
 
 .transport-coverage details a + a { margin-left: 12px; }
+
+.portal-content-grid.portal-feed-only { grid-template-columns: minmax(0, 1fr); }

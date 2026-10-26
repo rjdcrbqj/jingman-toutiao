@@ -3,13 +3,12 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useAtomValue } from "jotai"
 import { sources } from "@shared/sources"
-import { getViewSources, mergeNews, navigation, quickSources } from "@shared/portal"
+import { getViewSources, mergeNews, navigation } from "@shared/portal"
 import type { PortalLayout } from "@shared/portal-layout"
 import type { Topic } from "@shared/topic"
 import { emptyLayout, layoutSources, moveItem, validateLayout } from "@shared/portal-layout"
 import { FeedSkeleton, NewsRow } from "./feed"
 import { usePortalNews } from "./use-news"
-import { Ranking, Timeline } from "./widgets"
 import { PortalDialog } from "./dialog"
 import { LayoutDialog, SortableButton } from "./layout"
 import type { LayoutEditor } from "./layout"
@@ -44,9 +43,8 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
   const currentTopic = !directory && column === "hottest" ? topics.settings.topics.find(t => t.id === topics.settings.activeId) : undefined
   const currentModule = !directory && column === "hottest" ? layout.modules.find(m => m.id === layout.activeModule) : undefined
   const pageTitle = directory === "transport" ? "跨境运输" : directory === "supplies" ? "货源网站" : directory === "research" ? "选品分析" : directory ? "跨境平台" : currentTopic?.name ?? currentModule?.name ?? titles[column]
-  const [platform, setPlatform] = useState<SourceID | "all">("all")
+  const [platform, setPlatform] = useState<SourceID>()
   const [query, setQuery] = useState("")
-  const [ranking, setRanking] = useState<SourceID>("baidu")
   const [visible, setVisible] = useState(20)
   const [dialog, setDialog] = useState<"about" | "sources" | null>(null)
   const focusSources = useAtomValue(focusSourcesAtom)
@@ -54,16 +52,15 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
   const { isDark, toggleDark } = useDark()
   const defaults = useMemo(() => getViewSources(column, focusSources), [column, focusSources])
   const baseIds = useMemo(() => currentModule ? currentModule.sources : column === "focus" ? defaults : layoutSources(column, defaults, layout), [column, defaults, layout, currentModule])
-  const feedIds = platform === "all" ? baseIds : [platform]
-  const requestIds = directory || currentTopic ? [] : [...new Set([...feedIds, ranking, ...quickSources])]
+  const activePlatform = platform ?? baseIds[0]
+  const feedIds = activePlatform ? [activePlatform] : []
+  const requestIds = directory || currentTopic ? [] : feedIds
   const { byId, refreshing, refresh, refreshSource } = usePortalNews(requestIds)
   const responses = feedIds.flatMap(id => byId.get(id)?.data ? [byId.get(id)!.data!] : [])
   const entries = mergeNews(responses, { query, sortByTime: column === "realtime" })
   const loading = feedIds.some(id => byId.get(id)?.isPending)
   const failed = feedIds.filter(id => byId.get(id)?.isError)
-  const quickResponses = quickSources.flatMap(id => byId.get(id)?.data ? [byId.get(id)!.data!] : [])
-  const rankQuery = byId.get(ranking)
-  const tabs = platform !== "all" && !baseIds.includes(platform) ? [platform, ...baseIds] : baseIds
+  const tabs = activePlatform && !baseIds.includes(activePlatform) ? [activePlatform, ...baseIds] : baseIds
   const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric" })
   useEffect(() => {
     document.title = `京漫头条 · ${pageTitle}`
@@ -84,7 +81,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
     } catch {
       setNotice("主题选择暂未保存，请检查浏览器存储空间")
     }
-    setPlatform("all")
+    setPlatform(undefined)
     setQuery("")
     setVisible(20)
     if (!layout.activeModule || !canCustomize) return
@@ -108,7 +105,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
   }, [isDark])
   useEffect(() => {
     setVisible(20)
-  }, [query, platform])
+  }, [query, activePlatform])
 
   return (
     <div className={`portal-shell${directory ? " commerce-page" : ""}`}>
@@ -169,7 +166,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                     if (!canCustomize) return
                     topics.deactivate()
                     void account.updatePreferences({ column: "hottest", layout: { ...layout, activeModule: module.id } })
-                    setPlatform("all")
+                    setPlatform(undefined)
                     setQuery("")
                     setVisible(20)
                     void navigate({ to: "/c/$column", params: { column: "hottest" } })
@@ -280,10 +277,9 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                 <>
                   <div className="platform-toolbar">
                     <div className="platform-filters" aria-label="平台筛选">
-                      <button type="button" className={`all-platforms${platform === "all" ? " active" : ""}`} aria-pressed={platform === "all"} onClick={() => setPlatform("all")}>全部平台</button>
                       <div className="platform-bar" aria-label="可滚动平台列表">
                         {tabs.map(id => (
-                          <SortableButton id={id} group={`platforms-${currentModule?.id ?? column}`} items={baseIds} enabled={canCustomize && baseIds.includes(id)} key={id} active={platform === id} onMove={movePlatform} onClick={() => setPlatform(id)}>
+                          <SortableButton id={id} group={`platforms-${currentModule?.id ?? column}`} items={baseIds} enabled={canCustomize && baseIds.includes(id)} key={id} active={activePlatform === id} onMove={movePlatform} onClick={() => setPlatform(id)}>
                             {sources[id].name}
                             {tabs.filter(other => sources[other].name === sources[id].name).length > 1 ? ` · ${sources[id].title ?? "资讯"}` : ""}
                           </SortableButton>
@@ -298,7 +294,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                   </div>
                   <p className="layout-hint" role="status">{notice || "拖动平台调整顺序，选择你想看的内容"}</p>
 
-                  <div className="portal-content-grid">
+                  <div className="portal-content-grid portal-feed-only">
                     <main className="portal-panel feed-panel" id="news-content" tabIndex={-1}>
                       <div className="feed-heading">
                         <h2>{column === "focus" ? "关注动态" : column === "realtime" ? "最新动态" : "热点速览"}</h2>
@@ -366,29 +362,6 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                       )}
                       {failed.length > 0 && entries.length > 0 && <p className="feed-notice">部分来源暂时无法更新，其他资讯仍可正常浏览。</p>}
                     </main>
-
-                    <aside className="portal-widgets" aria-label="热榜与快讯">
-                      <Ranking
-                        id={ranking}
-                        setId={setRanking}
-                        response={rankQuery?.data}
-                        pending={rankQuery?.isPending ?? true}
-                        failed={rankQuery?.isError ?? false}
-                        retry={() => {
-                          void refreshSource(ranking)
-                        }}
-                      />
-                      <Timeline
-                        responses={quickResponses}
-                        pending={quickSources.some(id => byId.get(id)?.isPending)}
-                        failed={quickSources.some(id => byId.get(id)?.isError)}
-                        retry={() => {
-                          quickSources.forEach((id) => {
-                            void refreshSource(id)
-                          })
-                        }}
-                      />
-                    </aside>
                   </div>
                 </>
               )}
@@ -445,7 +418,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
               saveLayout(next)
             }
             setEditor(null)
-            setPlatform("all")
+            setPlatform(undefined)
             setQuery("")
           }}
         />
