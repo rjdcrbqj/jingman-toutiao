@@ -13,7 +13,7 @@ function response(id: string, items: Partial<NewsItem>[]): SourceResponse {
 describe("公共资讯流", () => {
   it("今日热点优先跨境和AI来源，平台栏顺序同步决定资讯交错顺序", () => {
     const ids = getViewSources("hottest", [])
-    expect(ids.slice(0, 8)).toEqual(["amz123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder", "aihot", "xiaoyuzhou-ai"])
+    expect(ids.slice(0, 9)).toEqual(["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder", "aihot", "xiaoyuzhou-ai"])
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids).toContain("baidu")
     expect(ids).toContain("wallstreetcn-hot")

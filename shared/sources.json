@@ -1,4 +1,14 @@
 {
+  "dny123": {
+    "title": "跨境头条",
+    "name": "DNY123",
+    "type": "realtime",
+    "desc": "DNY123 跨境头条公开最新文章，涵盖东南亚电商与跨境资讯，点击查看原文。",
+    "column": "finance",
+    "home": "https://www.dny123.com/t",
+    "color": "green",
+    "interval": 1800000
+  },
   "cifnews": {
     "title": "最新资讯",
     "name": "雨果跨境",

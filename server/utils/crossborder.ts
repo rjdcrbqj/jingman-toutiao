@@ -56,6 +56,21 @@ export function parseCifnews(html: string, now = Date.now()): NewsItem[] {
   })
   return finish(items)
 }
+export function parseDny123(html: string, now = Date.now()): NewsItem[] {
+  const $ = load(html)
+  const items: NewsItem[] = []
+  $(".ugc-article-detail").each((_, element) => {
+    const row = $(element)
+    const title = row.find("a.ugc-article-title").first()
+    const date = row.find(".ugc-article-bottom > .ugc-title-color").first().text().trim()
+    // DNY123 renders UTC in its server HTML; its browser app converts to local time.
+    const time = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(date) ? published(date, now, true) : undefined
+    const utcTime = time === undefined ? undefined : time + 8 * 3600000
+    const item = makeItem(originalURL(title.attr("href"), "dny123.com", /^\/t\/[a-z\d]+\/?$/i), title.text(), utcTime && utcTime <= now + 300000 ? utcTime : undefined, row.find(".ugc-article-description").html())
+    if (item) items.push(item)
+  })
+  return finish(items)
+}
 export function parseIkjzd(html: string, now = Date.now()): NewsItem[] {
   const $ = load(html)
   const items: NewsItem[] = []

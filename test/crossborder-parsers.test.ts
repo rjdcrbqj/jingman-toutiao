@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseCifnews, parseIkjzd, parseMarketplacePulse, parseMofcom } from "../server/utils/crossborder"
+import { parseCifnews, parseDny123, parseIkjzd, parseMarketplacePulse, parseMofcom } from "../server/utils/crossborder"
 import { mergeNews } from "../shared/portal"
 import { topicEntryTime } from "../shared/topic"
 
@@ -10,6 +10,16 @@ const mof = `<ul class="policy-list"><li><em>【对外贸易】</em><a href="/zc
 const atom = (extra = "") => `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Marketplace Pulse</title><entry><title type="html">Amazon &amp; TikTok</title><link rel="self" href="https://evil.example/a"/><link rel="alternate" href="http://www.marketplacepulse.com/articles/amazon-tiktok"/><published>2026-10-09T16:30:00Z</published><updated>2026-10-10T16:30:00Z</updated><summary type="html">&lt;p&gt;Market research&lt;/p&gt;</summary></entry>${extra}</feed>`
 
 describe("跨境公开来源解析", () => {
+  it("dNY123读取最新文章列表，去重并保留UTC时间、原文和纯文本摘要", () => {
+    const row = `<div class="ugc-article-detail"><a class="ugc-article-title" href="/t/6rbhpuPk">Shopee &amp; TikTok</a><section class="ugc-article-description"><b>东南亚资讯</b><script>bad()</script></section><div class="ugc-article-bottom"><span class="ugc-title-color">2026-10-22 01:24</span></div></div>`
+    const items = parseDny123(`${row}${row}<a href="/t/advert">广告</a>`, now)
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ title: "Shopee & TikTok", url: "https://www.dny123.com/t/6rbhpuPk", pubDate: Date.parse("2026-10-22T01:24:00Z"), extra: { hover: "东南亚资讯" } })
+    expect(() => parseDny123(row.replace("/t/6rbhpuPk", "https://evil.example/t/abc"), now)).toThrow()
+    expect(parseDny123(row.replace("2026-10-22 01:24", "2026-02-30 01:24"), now)[0].pubDate).toBeUndefined()
+    expect(parseDny123(row.replace("2026-10-22 01:24", "2027-10-22 01:24"), now)[0].pubDate).toBeUndefined()
+    expect(() => parseDny123("<html>请登录</html>", now)).toThrow()
+  })
   it("雨果使用公开列表真实时间，摘要纯文本，不使用相对时间重新估算", () => {
     const item = parseCifnews(cif(), now)[0]
     expect(item).toMatchObject({ title: "AI已经杀进大卖内部！", url: "https://www.cifnews.com/article/189611", pubDate: Date.parse("2026-10-22T11:26:08+08:00") })

@@ -4,6 +4,7 @@ import * as topic from "../shared/topic"
 
 describe("跨境资讯来源接入", () => {
   it.each([
+    ["dny123", "DNY123", "https://www.dny123.com/t"],
     ["cifnews", "雨果跨境", "https://www.cifnews.com/"],
     ["ikjzd", "跨境知道", "https://www.ikjzd.com/"],
     ["marketplacepulse", "Marketplace Pulse", "https://www.marketplacepulse.com/"],

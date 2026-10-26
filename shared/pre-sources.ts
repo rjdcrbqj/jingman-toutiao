@@ -13,6 +13,16 @@ const Time = {
 }
 
 export const originSources = {
+  "dny123": {
+    name: "DNY123",
+    title: "跨境头条",
+    home: "https://www.dny123.com/t",
+    color: "green",
+    type: "realtime",
+    column: "finance",
+    interval: Time.Common,
+    desc: "DNY123 跨境头条公开最新文章，涵盖东南亚电商与跨境资讯，点击查看原文。",
+  },
   "cifnews": {
     name: "雨果跨境",
     title: "最新资讯",
