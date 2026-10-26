@@ -11,12 +11,12 @@ function response(id: string, items: Partial<NewsItem>[]): SourceResponse {
 }
 
 describe("公共资讯流", () => {
-  it("今日热点优先跨境和AI来源，平台栏顺序同步决定资讯交错顺序", () => {
+  it("今日热点仅包含跨境来源，平台栏顺序同步决定资讯交错顺序", () => {
     const ids = getViewSources("hottest", [])
-    expect(ids.slice(0, 9)).toEqual(["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder", "aihot", "xiaoyuzhou-ai"])
+    expect(ids).toEqual(["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder"])
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).toContain("baidu")
-    expect(ids).toContain("wallstreetcn-hot")
+    expect(ids).not.toContain("baidu")
+    expect(ids).not.toContain("wallstreetcn-hot")
     expect(mergeNews(ids.map(id => response(id, [{}]))).map(entry => entry.sourceId)).toEqual(ids)
     expect(getViewSources("focus", ["weibo", "amz123"])).toEqual(["weibo", "amz123"])
     expect(getViewSources("realtime", [])[0]).toBe("cls-telegraph")

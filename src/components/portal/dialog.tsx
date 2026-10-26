@@ -4,13 +4,13 @@ import { sources } from "@shared/sources"
 import { SourceIcon } from "./feed"
 import { AccountPrivacy } from "~/components/account"
 
-export function PortalDialog({ kind, close, followed, toggleFollow, select }: { kind: "sources" | "about", close: () => void, followed: (id: SourceID) => boolean, toggleFollow: (id: SourceID) => void, select: (id: SourceID) => void }) {
+export function PortalDialog({ kind, close, followed, toggleFollow, select, allowedSources }: { kind: "sources" | "about", close: () => void, followed: (id: SourceID) => boolean, toggleFollow: (id: SourceID) => void, select: (id: SourceID) => void, allowedSources?: readonly SourceID[] }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [search, setSearch] = useState("")
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
-  const available = Object.entries(sources).filter(([id, source]) => !source.redirect && `${source.name} ${source.title ?? ""} ${id}`.toLowerCase().includes(search.toLowerCase()))
+  const available = Object.entries(sources).filter(([id, source]) => !source.redirect && (!allowedSources || allowedSources.includes(id as SourceID)) && `${source.name} ${source.title ?? ""} ${id}`.toLowerCase().includes(search.toLowerCase()))
   return (
     <dialog
       ref={dialog}

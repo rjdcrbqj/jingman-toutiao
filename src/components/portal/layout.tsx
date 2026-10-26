@@ -4,6 +4,7 @@ import type { ColumnID, SourceID } from "@shared/types"
 import type { PortalLayout } from "@shared/portal-layout"
 import { layoutSources, moveItem, validateLayout } from "@shared/portal-layout"
 import { sources } from "@shared/sources"
+import { hottestPrioritySources } from "@shared/portal"
 import { SourceIcon } from "./feed"
 
 const dragType = "application/x-jingman-sort"
@@ -96,6 +97,7 @@ export function LayoutDialog({ editor, layout, column, defaults, close, save }: 
     dialog.current?.showModal()
   }, [])
   const all = Object.entries(sources)
+    .filter(([id]) => editor.kind !== "platforms" || column !== "hottest" || hottestPrioritySources.includes(id as SourceID))
     .filter(([id, s]) => !s.redirect && (`${id} ${s.name} ${s.title ?? ""}`).toLowerCase().includes(query.toLowerCase()))
     .sort(([a], [b]) => sourceNameOrder.compare(sourceTitle(a as SourceID), sourceTitle(b as SourceID)))
   const commit = (next: PortalLayout) => {

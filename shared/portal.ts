@@ -10,7 +10,7 @@ export interface FeedEntry {
 }
 
 export const featuredSources = ["baidu", "weibo", "bilibili-hot-search", "amz123", "cls-hot", "ithome", "github-trending-today"] as SourceID[]
-export const hottestPrioritySources = ["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder", "aihot", "xiaoyuzhou-ai"] as SourceID[]
+export const hottestPrioritySources = ["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "xiaoyuzhou-crossborder"] as SourceID[]
 export const quickSources = ["cls-telegraph", "amz123", "aihot", "wallstreetcn-quick"] as SourceID[]
 export const navigation = [
   { id: "hottest", label: "今日热点", icon: "i-ph:house-fill" },
@@ -49,7 +49,7 @@ export function getViewSources(view: ColumnID, followed: readonly string[]): Sou
     return source ? [source.redirect ?? id as SourceID] : []
   }))]
   if (view === "focus") return canonical(followed)
-  if (view === "hottest") return canonical([...hottestPrioritySources, ...featuredSources, "wallstreetcn-hot"])
+  if (view === "hottest") return canonical(hottestPrioritySources)
   if (view === "updated") return canonical([...featuredSources, "wallstreetcn-hot"])
   if (view === "realtime") return canonical([...quickSources, "ithome", "zaobao"])
   const related = Object.entries(sources).filter(([, source]) => source.column === view && !source.redirect).map(([id]) => id)

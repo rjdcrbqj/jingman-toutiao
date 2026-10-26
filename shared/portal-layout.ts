@@ -1,6 +1,7 @@
 import type { ColumnID, SourceID } from "./types"
 import { columns } from "./metadata"
 import { sources } from "./sources"
+import { hottestPrioritySources } from "./portal"
 
 export interface CustomModule {
   id: string
@@ -51,7 +52,8 @@ export function validateLayout(value: unknown): PortalLayout {
   return result
 }
 export function layoutSources(view: ColumnID, defaults: SourceID[], layout: PortalLayout): SourceID[] {
-  return [...(layout.views[view] ?? defaults)]
+  const ids = layout.views[view] ?? defaults
+  return view === "hottest" ? ids.filter(id => hottestPrioritySources.includes(id)) : [...ids]
 }
 export function moveItem<T extends string>(items: readonly T[], moving: T, target: T, edge: "before" | "after" = "before"): T[] {
   if (moving === target || !items.includes(moving) || !items.includes(target)) return [...items]

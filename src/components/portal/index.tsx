@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useAtomValue } from "jotai"
 import { sources } from "@shared/sources"
-import { getViewSources, mergeNews, navigation } from "@shared/portal"
+import { getViewSources, hottestPrioritySources, mergeNews, navigation } from "@shared/portal"
 import type { PortalLayout } from "@shared/portal-layout"
 import type { Topic } from "@shared/topic"
 import { emptyLayout, layoutSources, moveItem, validateLayout } from "@shared/portal-layout"
@@ -431,6 +431,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
       {dialog && (
         <PortalDialog
           kind={dialog}
+          allowedSources={!directory && column === "hottest" && !currentModule && !currentTopic ? hottestPrioritySources : undefined}
           close={() => setDialog(null)}
           followed={isFocused}
           toggleFollow={toggleFocus}

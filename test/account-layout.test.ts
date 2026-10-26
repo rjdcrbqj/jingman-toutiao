@@ -9,6 +9,14 @@ import { AccountStore } from "../server/account/store"
 import type { CustomModule, PortalLayout } from "../shared/portal-layout"
 import type { AccountPreferences } from "../shared/account"
 
+it("旧设备的今日热点列表排除非跨境来源并保留跨境来源顺序，其他栏目不受影响", () => {
+  const layout = validateLayout({ version: 1, views: { hottest: ["ithome", "dny123", "aihot", "amz123", "baidu"], focus: ["ithome", "aihot"] }, modules: [] })
+  expect(layoutSources("hottest", ["amz123"], layout)).toEqual(["dny123", "amz123"])
+  expect(layoutSources("focus", [], layout)).toEqual(["ithome", "aihot"])
+  expect(layout.views.hottest).toEqual(["ithome", "dny123", "aihot", "amz123", "baidu"])
+  expect(layoutSources("hottest", ["amz123"], { ...layout, views: { hottest: [] } })).toEqual([])
+})
+
 describe("自定义平台与栏目", () => {
   it("移动微博到百度前面，保留其他平台的顺序且不改变输入", () => {
     const ids = ["baidu", "weibo", "ithome"]
