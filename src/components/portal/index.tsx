@@ -131,6 +131,10 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
           </span>
         </Link>
         <nav aria-label="主导航" className="sidebar-nav">
+          <Link to="/c/$column" params={{ column: "hottest" }} onClick={clearModule} className={`sidebar-link ${!directory && column === "hottest" && !currentModule && !currentTopic ? "active" : ""}`} aria-current={!directory && column === "hottest" && !currentModule && !currentTopic ? "page" : undefined}>
+            <span className="i-ph:house-fill" aria-hidden="true" />
+            <span>今日热点</span>
+          </Link>
           <Link to="/selection" className={`sidebar-link commerce-sidebar${directory === "platforms" ? " active" : ""}`} aria-current={directory === "platforms" ? "page" : undefined}>
             <span className="i-ph:storefront" aria-hidden="true" />
             <span>跨境平台</span>
@@ -147,7 +151,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
             <span className="i-ph:truck" aria-hidden="true" />
             <span>跨境运输</span>
           </Link>
-          {navigation.map(item => (
+          {navigation.filter(item => item.id !== "hottest").map(item => (
             <Link key={item.id} to="/c/$column" params={{ column: item.id }} onClick={clearModule} className={`sidebar-link ${!directory && column === item.id && !currentModule && !currentTopic ? "active" : ""}`} aria-current={!directory && column === item.id && !currentModule && !currentTopic ? "page" : undefined}>
               <span className={item.icon} aria-hidden="true" />
               <span>{item.label}</span>
