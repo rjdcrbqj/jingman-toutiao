@@ -1,20 +1,9 @@
-import { filterStoreGuides, storeGuides } from "@shared/store-guides"
+import { filterStoreGuides } from "@shared/store-guides"
 
 export function StoreGuides({ query, clearSearch }: { query: string, clearSearch: () => void }) {
   const guides = filterStoreGuides(query)
   return (
     <main className="commerce-directory store-guides-directory" id="news-content" tabIndex={-1}>
-      <div className="commerce-intro portal-panel">
-        <div>
-          <p className="commerce-eyebrow">从入门准备，到平台开店</p>
-          <h2>跨境开店与运营指南</h2>
-          <p>整理 AMZ123 知识大纲中的入门、物流、平台和收款教程，点击直达原指南。</p>
-        </div>
-        <div className="commerce-intro-count">
-          <strong>{storeGuides.length}</strong>
-          <span>个指南入口</span>
-        </div>
-      </div>
       <div className="commerce-heading research-heading">
         <h2>开店指南导航</h2>
         <span role="status" aria-live="polite">

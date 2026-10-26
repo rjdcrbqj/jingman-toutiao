@@ -1,20 +1,9 @@
-import { filterSupplySites, supplySites } from "@shared/supply-sites"
+import { filterSupplySites } from "@shared/supply-sites"
 
 export function SupplyDirectory({ query, clearSearch }: { query: string, clearSearch: () => void }) {
   const sites = filterSupplySites(query)
   return (
     <main className="commerce-directory supply-directory" id="news-content" tabIndex={-1}>
-      <div className="commerce-intro portal-panel">
-        <div>
-          <p className="commerce-eyebrow">从产品想法，走向货源渠道</p>
-          <h2>找到适合你的货源网站</h2>
-          <p>批发采购、跨境分销与POD定制，从这里直达平台。</p>
-        </div>
-        <div className="commerce-intro-count">
-          <strong>{supplySites.length}</strong>
-          <span>个货源网站</span>
-        </div>
-      </div>
       <div className="commerce-heading research-heading">
         <h2>货源网站导航</h2>
         <span role="status" aria-live="polite">

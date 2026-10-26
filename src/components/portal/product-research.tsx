@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { filterResearchLinks, researchCategories, researchLinks } from "@shared/product-research"
+import { filterResearchLinks, researchCategories } from "@shared/product-research"
 import type { ResearchCategory } from "@shared/product-research"
 
 export function ProductResearch({ query, clearSearch }: { query: string, clearSearch: () => void }) {
@@ -7,17 +7,6 @@ export function ProductResearch({ query, clearSearch }: { query: string, clearSe
   const links = filterResearchLinks(category, query)
   return (
     <main className="commerce-directory research-directory" id="news-content" tabIndex={-1}>
-      <div className="commerce-intro portal-panel">
-        <div>
-          <p className="commerce-eyebrow">从市场信号，发现产品机会</p>
-          <h2>选品有方向，分析有工具</h2>
-          <p>看各国榜单、查搜索趋势、找众筹灵感，直达你需要的选品工具。</p>
-        </div>
-        <div className="commerce-intro-count">
-          <strong>{researchLinks.length}</strong>
-          <span>个精选入口</span>
-        </div>
-      </div>
       <div className="commerce-platforms research-categories" role="group" aria-label="选品工具分类">
         <button type="button" aria-pressed={category === "all"} className={category === "all" ? "active" : ""} onClick={() => setCategory("all")}>全部工具</button>
         {researchCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? "active" : ""} onClick={() => setCategory(item.id)}>{item.label}</button>)}

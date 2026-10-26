@@ -14,17 +14,6 @@ export function CommerceDirectory({ query, clearSearch }: { query: string, clear
   const links = filterCommerceLinks(platform, query)
   return (
     <main className="commerce-directory" id="news-content" tabIndex={-1}>
-      <div className="commerce-intro portal-panel">
-        <div>
-          <p className="commerce-eyebrow">从一个入口，看向全球市场</p>
-          <h2>找到你的下一个生意机会</h2>
-          <p>按平台与国家直达官方网站，逛市场、看榜单、做选型。</p>
-        </div>
-        <div className="commerce-intro-count">
-          <strong>{commercePlatforms.length}</strong>
-          <span>个电商平台</span>
-        </div>
-      </div>
 
       <div className="commerce-platforms" role="group" aria-label="电商平台筛选">
         <button type="button" aria-pressed={platform === "all"} className={platform === "all" ? "active" : ""} onClick={() => setPlatform("all")}>

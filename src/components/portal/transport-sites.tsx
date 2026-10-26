@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { transportCoverage } from "@shared/transport-coverage"
-import { logisticsDirectoryEntries } from "@shared/transport-logistics"
-import { defaultTransportFilters, filterTransportSites, parseTransportFilters, transportCountryOptions, transportFilterKey, transportSites } from "@shared/transport-sites"
+import { defaultTransportFilters, filterTransportSites, parseTransportFilters, transportCountryOptions, transportFilterKey } from "@shared/transport-sites"
 import type { TransportFilters } from "@shared/transport-sites"
 
 export function TransportDirectory({ query, clearSearch }: { query: string, clearSearch: () => void }) {
@@ -29,23 +28,6 @@ export function TransportDirectory({ query, clearSearch }: { query: string, clea
   const sites = filterTransportSites(query, filters)
   return (
     <main className="commerce-directory transport-directory" id="news-content" tabIndex={-1}>
-      <div className="commerce-intro portal-panel">
-        <div>
-          <p className="commerce-eyebrow">连接跨境物流与海外仓服务</p>
-          <h2>跨境运输与海外仓导航</h2>
-          <p>
-            已覆盖 AMZ123 找物流目录全部
-            {" "}
-            {logisticsDirectoryEntries.length}
-            {" "}
-            条记录，与原有海外仓合并去重。更新于 2026-10-23。
-          </p>
-        </div>
-        <div className="commerce-intro-count">
-          <strong>{transportSites.length}</strong>
-          <span>家服务企业</span>
-        </div>
-      </div>
       <section className="transport-filters portal-panel" aria-label="国家与地区筛选">
         <div className="transport-filter-top">
           <h3>按国家 / 地区筛选</h3>
