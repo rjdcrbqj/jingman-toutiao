@@ -1,6 +1,6 @@
 import type { ColumnID, SourceID } from "@shared/types"
 import { useEffect, useMemo, useState } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useAtomValue } from "jotai"
 import { sources } from "@shared/sources"
 import { getViewSources, hottestPrioritySources, mergeNews, navigation } from "@shared/portal"
@@ -33,6 +33,7 @@ const defaultLayout = emptyLayout()
 export function Portal({ column, directory }: { column: ColumnID, directory?: "platforms" | "research" | "supplies" | "transport" | "guides" }) {
   const account = useAccount()
   const navigate = useNavigate()
+  const isHome = useRouterState({ select: state => state.location.pathname === "/" })
   const layout = account.preferences.layout ?? defaultLayout
   const canCustomize = account.status === "guest" || account.status === "authenticated"
   const [editor, setEditor] = useState<LayoutEditor | null>(null)
@@ -41,8 +42,8 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
   const [columnChoice, setColumnChoice] = useState(false)
   const [topicEditor, setTopicEditor] = useState<Topic | "new" | null>(null)
   const [topicRefresh, setTopicRefresh] = useState(0)
-  const currentTopic = !directory && column === "hottest" ? topics.settings.topics.find(t => t.id === topics.settings.activeId) : undefined
-  const currentModule = !directory && column === "hottest" ? layout.modules.find(m => m.id === layout.activeModule) : undefined
+  const currentTopic = !isHome && !directory && column === "hottest" ? topics.settings.topics.find(t => t.id === topics.settings.activeId) : undefined
+  const currentModule = !isHome && !directory && column === "hottest" ? layout.modules.find(m => m.id === layout.activeModule) : undefined
   const pageTitle = directory === "guides" ? "开店指南" : directory === "transport" ? "跨境运输" : directory === "supplies" ? "货源网站" : directory === "research" ? "选品分析" : directory ? "跨境平台" : currentTopic?.name ?? currentModule?.name ?? titles[column]
   const [platform, setPlatform] = useState<SourceID>()
   const [query, setQuery] = useState("")

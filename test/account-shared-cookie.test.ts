@@ -267,7 +267,7 @@ describe("column restoration attached to real controller identity lifetimes", ()
       sync()
     } }
   }
-  it("restores guest root to logged-in tech and A logout B without treating automatic routes as deep links", async () => {
+  it("keeps the home page on headlines across guest, login, logout and account switches", async () => {
     cookie = ""
     const tab = await client()
     const route = connectColumn(tab)
@@ -275,14 +275,14 @@ describe("column restoration attached to real controller identity lifetimes", ()
     await store.updatePreferences("B", 0, { column: "tech" })
     cookie = cookies.A
     await tab.refreshSession()
-    expect(route.path()).toBe("/c/finance")
+    expect(route.path()).toBe("/")
     await tab.logout()
     cookie = cookies.B
     await tab.refreshSession()
-    expect(route.path()).toBe("/c/tech")
+    expect(route.path()).toBe("/")
     await tab.refreshSession()
     await tab.updatePreferences({ theme: "dark" })
-    expect(route.jumps.filter(path => path === "/c/tech")).toHaveLength(1)
+    expect(route.jumps).toEqual([])
   })
   it.each(["deep-link", "during-login"])("preserves explicit navigation: %s", async (mode) => {
     cookie = ""

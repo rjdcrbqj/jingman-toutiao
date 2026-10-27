@@ -611,12 +611,12 @@ describe("account client lifecycle", () => {
 })
 
 describe("last column restoration", () => {
-  it("restores a saved column once when reopening the home page", () => {
+  it("keeps the home page on today's headlines regardless of the saved column", () => {
     const restore = new ColumnRestoration("/")
     expect(restore.update("/", false, "tech")).toEqual({})
-    expect(restore.update("/", true, "world")).toEqual({ restore: "world" })
-    expect(restore.update("/c/world", true, "world")).toEqual({})
-    expect(restore.update("/c/world", true, "tech")).toEqual({})
+    expect(restore.update("/", true, "world")).toEqual({})
+    expect(restore.update("/", true, "china")).toEqual({})
+    expect(restore.update("/", true, "tech")).toEqual({})
   })
   it("retains navigation performed before a delayed cloud load and only saves explicit changes", () => {
     const restore = new ColumnRestoration("/")

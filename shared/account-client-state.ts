@@ -628,9 +628,7 @@ export function clearLegacyAccountStorage(storage: GuestStorage) {
 export class ColumnRestoration {
   private lastPath: string
   private pending: ColumnID | null
-  private restored = false
   private navigated = false
-  private expectedPath?: string
   private identity?: string
 
   constructor(private readonly initialPath: string) {
@@ -647,7 +645,6 @@ export class ColumnRestoration {
     const ready = account.status === "authenticated" || account.status === "guest"
     const identity = account.user?.account.id ?? "guest"
     if (ready && identity !== this.identity) {
-      this.restored = false
       if (this.identity !== undefined && (this.navigated || this.initialPath !== "/")) this.pending = this.column(path)
       this.identity = identity
     }
@@ -656,22 +653,11 @@ export class ColumnRestoration {
 
   update(path: string, ready: boolean, savedColumn: ColumnID): { restore?: ColumnID, save?: ColumnID } {
     if (path !== this.lastPath) {
-      if (path !== this.expectedPath) {
-        this.navigated = true
-        this.pending = this.column(path)
-      }
-      this.expectedPath = undefined
+      this.navigated = true
+      this.pending = this.column(path)
       this.lastPath = path
     }
     if (!ready) return {}
-    if (!this.restored) {
-      this.restored = true
-      if (!this.navigated && this.initialPath === "/" && path !== `/c/${savedColumn}` && !(path === "/" && savedColumn === "hottest")) {
-        this.expectedPath = `/c/${savedColumn}`
-        return { restore: savedColumn }
-      }
-    }
-    if (this.expectedPath) return {}
     const pending = this.pending
     this.pending = null
     return pending && pending !== savedColumn ? { save: pending } : {}
