@@ -62,11 +62,11 @@ export function Intelligence() {
     }
   }
   useEffect(() => {
-    if (configured && !today && !attempted.current) {
+    if (configured && !editing && !today && !attempted.current) {
       attempted.current = true
       void generate()
     }
-  }, [configured, today])
+  }, [configured, editing, today])
   const tasks = view === "day" ? today?.items ?? [] : reports.filter(r => Date.now() - r.generatedAt < 7 * 86400000).flatMap(r => r.items).filter((item, index, all) => all.findIndex(x => x.url === item.url) === index)
   return (
     <main id="news-content" className="portal-panel intelligence-panel">
