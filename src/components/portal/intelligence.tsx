@@ -4,6 +4,7 @@ import { validateProfile } from "@shared/intelligence"
 
 interface Report {
   day: string
+  profileKey: string
   generatedAt: number
   items: IntelligenceItem[]
   notice: string
@@ -38,16 +39,17 @@ export function Intelligence() {
   const [error, setError] = useState("")
   const [view, setView] = useState<"day" | "week">("day")
   const attempted = useRef(false)
-  const today = reports.find(r => r.day === day())
+  const today = reports.find(r => r.day === day() && r.profileKey === JSON.stringify(profile))
   const toggle = (key: "platforms" | "countries", value: string) => setProfile(p => ({ ...p, [key]: p[key].includes(value) ? p[key].filter(x => x !== value) : [...p[key], value] }))
-  const generate = async () => {
+  const generate = async (requestedProfile = profile) => {
     setBusy(true)
     setError("")
     try {
-      const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validateProfile(profile)) })
+      const validated = validateProfile(requestedProfile)
+      const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validated) })
       const result = await response.json()
       if (!response.ok) throw new Error(result?.message || result?.data?.message || "日报暂不可用")
-      const report: Report = { ...result, day: day() }
+      const report: Report = { ...result, day: day(), profileKey: JSON.stringify(validated) }
       setReports((previous) => {
         const next = [report, ...previous.filter(r => r.day !== report.day)].slice(0, 7)
         localStorage.setItem(REPORT_KEY, JSON.stringify(next))
@@ -83,7 +85,7 @@ export function Intelligence() {
             setConfigured(true)
             setEditing(false)
             attempted.current = true
-            void generate()
+            void generate(next)
           } catch {
             setError("设置保存失败，请检查输入和浏览器存储")
           }
