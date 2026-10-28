@@ -19,6 +19,7 @@ import { ProductResearch } from "./product-research"
 import { SupplyDirectory } from "./supply-sites"
 import { TransportDirectory } from "./transport-sites"
 import { StoreGuides } from "./store-guides"
+import { Intelligence } from "./intelligence"
 import { useTopics } from "./use-topics"
 import { useAccount } from "~/hooks/useAccount"
 import { useDark } from "~/hooks/useDark"
@@ -30,7 +31,7 @@ import "./portal.css"
 const titles: Record<ColumnID, string> = { hottest: "今日热点", realtime: "实时快讯", tech: "科技资讯", finance: "财经动态", china: "国内热点", world: "国际视野", focus: "我的关注", updated: "来源更新", sports: "体育资讯" }
 const defaultLayout = emptyLayout()
 
-export function Portal({ column, directory }: { column: ColumnID, directory?: "platforms" | "research" | "supplies" | "transport" | "guides" }) {
+export function Portal({ column, directory }: { column: ColumnID, directory?: "platforms" | "research" | "supplies" | "transport" | "guides" | "intelligence" }) {
   const account = useAccount()
   const navigate = useNavigate()
   const isHome = useRouterState({ select: state => state.location.pathname === "/" })
@@ -44,7 +45,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
   const [topicRefresh, setTopicRefresh] = useState(0)
   const currentTopic = !isHome && !directory && column === "hottest" ? topics.settings.topics.find(t => t.id === topics.settings.activeId) : undefined
   const currentModule = !isHome && !directory && column === "hottest" ? layout.modules.find(m => m.id === layout.activeModule) : undefined
-  const pageTitle = directory === "guides" ? "开店指南" : directory === "transport" ? "跨境运输" : directory === "supplies" ? "货源网站" : directory === "research" ? "选品分析" : directory ? "跨境平台" : currentTopic?.name ?? currentModule?.name ?? titles[column]
+  const pageTitle = directory === "intelligence" ? "情报助手" : directory === "guides" ? "开店指南" : directory === "transport" ? "跨境运输" : directory === "supplies" ? "货源网站" : directory === "research" ? "选品分析" : directory ? "跨境平台" : currentTopic?.name ?? currentModule?.name ?? titles[column]
   const [platform, setPlatform] = useState<SourceID>()
   const [query, setQuery] = useState("")
   const [visible, setVisible] = useState(20)
@@ -111,7 +112,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
 
   return (
     <div className={`portal-shell${directory ? " commerce-page" : ""}`}>
-      <a href="#news-content" className="skip-link">{directory === "guides" ? "跳到开店指南" : directory === "transport" ? "跳到跨境运输" : directory === "supplies" ? "跳到货源网站" : directory === "research" ? "跳到选品分析" : directory ? "跳到站点导航" : "跳到资讯内容"}</a>
+      <a href="#news-content" className="skip-link">{directory === "intelligence" ? "跳到情报助手" : directory === "guides" ? "跳到开店指南" : directory === "transport" ? "跳到跨境运输" : directory === "supplies" ? "跳到货源网站" : directory === "research" ? "跳到选品分析" : directory ? "跳到站点导航" : "跳到资讯内容"}</a>
       <aside className="portal-sidebar">
         <Link to="/" className="portal-brand" aria-label="京漫头条首页" onClick={clearModule}>
           <img src="/icon.svg" alt="" />
@@ -124,6 +125,10 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
           <Link to="/c/$column" params={{ column: "hottest" }} onClick={clearModule} className={`sidebar-link ${!directory && column === "hottest" && !currentModule && !currentTopic ? "active" : ""}`} aria-current={!directory && column === "hottest" && !currentModule && !currentTopic ? "page" : undefined}>
             <span className="i-ph:house-fill" aria-hidden="true" />
             <span>今日热点</span>
+          </Link>
+          <Link to="/intelligence" className={`sidebar-link commerce-sidebar${directory === "intelligence" ? " active" : ""}`} aria-current={directory === "intelligence" ? "page" : undefined}>
+            <span className="i-ph:sparkle" aria-hidden="true" />
+            <span>情报助手</span>
           </Link>
           <Link to="/selection" className={`sidebar-link commerce-sidebar${directory === "platforms" ? " active" : ""}`} aria-current={directory === "platforms" ? "page" : undefined}>
             <span className="i-ph:storefront" aria-hidden="true" />
@@ -236,10 +241,12 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
             <time>{date}</time>
           </div>
           <div className="header-actions">
-            <label className="portal-search">
-              <span className="i-ph:magnifying-glass" aria-hidden="true" />
-              <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={directory === "guides" ? "搜索平台、入门或收款教程" : directory === "transport" ? "搜索企业、国家或服务" : directory === "supplies" ? "搜索货源网站或类型" : directory === "research" ? "搜索工具、国家或平台" : directory ? "搜索国家、平台或工具" : "搜索资讯或平台"} aria-label={directory === "guides" ? "搜索开店指南" : directory === "transport" ? "搜索跨境运输企业" : directory === "supplies" ? "搜索货源网站" : directory === "research" ? "搜索选品分析工具" : directory ? "搜索电商国家、平台或工具" : "搜索当前资讯或平台"} />
-            </label>
+            {directory !== "intelligence" && (
+              <label className="portal-search">
+                <span className="i-ph:magnifying-glass" aria-hidden="true" />
+                <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={directory === "guides" ? "搜索平台、入门或收款教程" : directory === "transport" ? "搜索企业、国家或服务" : directory === "supplies" ? "搜索货源网站或类型" : directory === "research" ? "搜索工具、国家或平台" : directory ? "搜索国家、平台或工具" : "搜索资讯或平台"} aria-label={directory === "guides" ? "搜索开店指南" : directory === "transport" ? "搜索跨境运输企业" : directory === "supplies" ? "搜索货源网站" : directory === "research" ? "搜索选品分析工具" : directory ? "搜索电商国家、平台或工具" : "搜索当前资讯或平台"} />
+              </label>
+            )}
             {!directory && (
               <button
                 type="button"
@@ -261,7 +268,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
         <AccountStatus />
 
         {directory
-          ? directory === "guides" ? <StoreGuides query={query} clearSearch={() => setQuery("")} /> : directory === "transport" ? <TransportDirectory query={query} clearSearch={() => setQuery("")} /> : directory === "supplies" ? <SupplyDirectory query={query} clearSearch={() => setQuery("")} /> : directory === "research" ? <ProductResearch query={query} clearSearch={() => setQuery("")} /> : <CommerceDirectory query={query} clearSearch={() => setQuery("")} />
+          ? directory === "intelligence" ? <Intelligence /> : directory === "guides" ? <StoreGuides query={query} clearSearch={() => setQuery("")} /> : directory === "transport" ? <TransportDirectory query={query} clearSearch={() => setQuery("")} /> : directory === "supplies" ? <SupplyDirectory query={query} clearSearch={() => setQuery("")} /> : directory === "research" ? <ProductResearch query={query} clearSearch={() => setQuery("")} /> : <CommerceDirectory query={query} clearSearch={() => setQuery("")} />
           : currentTopic
             ? (
                 <TopicFeed
@@ -372,7 +379,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                 </>
               )}
         <footer className="portal-footer">
-          <span>{directory === "guides" ? "开店指南 · 点击入口前往 AMZ123 原指南" : directory === "transport" ? "跨境运输导航 · 点击入口前往网站或资料页" : directory === "supplies" ? "货源网站导航 · 点击入口前往原网站" : directory === "research" ? "选品工具导航 · 点击入口前往原网站" : directory ? "官方电商网站导航 · 点击入口前往原网站" : "资讯来源于各平台公开信息 · 点击标题阅读原文"}</span>
+          <span>{directory === "intelligence" ? "情报助手 · 点击标题阅读原文" : directory === "guides" ? "开店指南 · 点击入口前往 AMZ123 原指南" : directory === "transport" ? "跨境运输导航 · 点击入口前往网站或资料页" : directory === "supplies" ? "货源网站导航 · 点击入口前往原网站" : directory === "research" ? "选品工具导航 · 点击入口前往原网站" : directory ? "官方电商网站导航 · 点击入口前往原网站" : "资讯来源于各平台公开信息 · 点击标题阅读原文"}</span>
           <span>
             京漫头条 ©
             {new Date().getFullYear()}

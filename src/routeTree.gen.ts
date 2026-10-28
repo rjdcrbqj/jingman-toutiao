@@ -14,6 +14,7 @@ import { Route as SupplySitesRouteImport } from './routes/supply-sites'
 import { Route as StoreGuidesRouteImport } from './routes/store-guides'
 import { Route as SelectionRouteImport } from './routes/selection'
 import { Route as ProductResearchRouteImport } from './routes/product-research'
+import { Route as IntelligenceRouteImport } from './routes/intelligence'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CColumnRouteImport } from './routes/c.$column'
 
@@ -42,6 +43,11 @@ const ProductResearchRoute = ProductResearchRouteImport.update({
   path: '/product-research',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntelligenceRoute = IntelligenceRouteImport.update({
+  id: '/intelligence',
+  path: '/intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -55,6 +61,7 @@ const CColumnRoute = CColumnRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/intelligence': typeof IntelligenceRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
   '/store-guides': typeof StoreGuidesRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/intelligence': typeof IntelligenceRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
   '/store-guides': typeof StoreGuidesRoute
@@ -74,6 +82,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/intelligence': typeof IntelligenceRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
   '/store-guides': typeof StoreGuidesRoute
@@ -85,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/intelligence'
     | '/product-research'
     | '/selection'
     | '/store-guides'
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/intelligence'
     | '/product-research'
     | '/selection'
     | '/store-guides'
@@ -103,6 +114,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/intelligence'
     | '/product-research'
     | '/selection'
     | '/store-guides'
@@ -113,6 +125,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  IntelligenceRoute: typeof IntelligenceRoute
   ProductResearchRoute: typeof ProductResearchRoute
   SelectionRoute: typeof SelectionRoute
   StoreGuidesRoute: typeof StoreGuidesRoute
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/intelligence': {
+      id: '/intelligence'
+      path: '/intelligence'
+      fullPath: '/intelligence'
+      preLoaderRoute: typeof IntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -177,6 +197,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  IntelligenceRoute: IntelligenceRoute,
   ProductResearchRoute: ProductResearchRoute,
   SelectionRoute: SelectionRoute,
   StoreGuidesRoute: StoreGuidesRoute,

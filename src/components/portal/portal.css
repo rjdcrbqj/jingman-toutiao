@@ -170,6 +170,16 @@ html:not(.dark) {
 .source-status.source-error { color: #d79c70; }
 .source-status.source-error > span:first-child { background: #d79c70; }
 .status-description { opacity: .85; }
+.intelligence-panel { padding: 24px; }
+.intelligence-panel form { display: grid; gap: 12px; margin: 20px 0; }
+.intelligence-options, .intelligence-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.intelligence-options label { display: inline-flex; align-items: center; gap: 4px; }
+.intelligence-input { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid var(--portal-border); border-radius: 8px; background: transparent; color: inherit; }
+.intelligence-item { padding: 20px 0; border-top: 1px solid var(--portal-border); }
+.intelligence-item h3 { font-size: 17px; margin-bottom: 12px; }
+.intelligence-item p { line-height: 1.8; margin: 6px 0; }
+.intelligence-item small { color: var(--portal-muted); }
+.intelligence-error { color: #ff7849; }
 .news-row { display: flex; align-items: flex-start; gap: 13px; padding: 19px 0; border-bottom: 1px solid var(--portal-line); position: relative; }
 .news-row:last-child { border-bottom: 0; }
 .news-number { min-width: 28px; font-size: 22px; font-weight: 600; color: var(--portal-muted); line-height: 1.2; padding-top: 24px; font-variant-numeric: tabular-nums; }
