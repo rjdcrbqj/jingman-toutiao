@@ -9,7 +9,7 @@ const pwaOption: Partial<VitePWAOptions> = {
   manifest: {
     name: "京漫头条",
     short_name: "京漫头条",
-    description: "汇集热门资讯与实时动态，看见正在发生的事",
+    description: "汇集跨境电商资讯、政策动态和开店实用工具",
     theme_color: "#101417",
     background_color: "#101417",
     icons: [
