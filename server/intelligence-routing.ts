@@ -10,9 +10,8 @@ export const freeModels = [
   "nvidia/nemotron-3.5-super-vl:free",
 ] as const
 
-export async function generateWithFallback(key: string, messages: { role: string, content: string }[], candidates: IntelligenceSource[], reserve: () => Promise<boolean>) {
+export async function generateWithFallback(key: string, messages: { role: string, content: string }[], candidates: IntelligenceSource[]) {
   for (const model of freeModels) {
-    if (!await reserve()) throw createError({ statusCode: 429, message: "今日全站生成额度已用完，请明天再试" })
     let stage = "network"
     let status = 0
     try {
@@ -27,7 +26,7 @@ export async function generateWithFallback(key: string, messages: { role: string
       if ([401, 402, 403].includes(status)) throw createError({ statusCode: 503, message: "模型服务账户或密钥不可用，请联系站长" })
       if (status === 429) {
         const body = await response.text()
-        if (/free-models-per-day|daily.*(?:limit|quota)|(?:limit|quota).*daily/i.test(body)) throw createError({ statusCode: 429, message: "免费模型账户今日额度已用完，请明天再试" })
+        if (/free-models-per-day|daily.*(?:limit|quota)|(?:limit|quota).*daily/i.test(body)) throw createError({ statusCode: 429, message: "OpenRouter 免费模型账户额度已用完，请等待平台额度恢复" })
       }
       if (!response.ok) throw new Error("provider unavailable")
       stage = "json"

@@ -5,7 +5,6 @@ import { sources } from "@shared/sources"
 import { intelligencePrompt, validateProfile } from "@shared/intelligence"
 import type { IntelligenceSource } from "@shared/intelligence"
 import { getCacheTable } from "../database/cache"
-import { hmacDigest } from "../account/security"
 import { generateWithFallback } from "../intelligence-routing"
 
 export default defineEventHandler(async (event) => {
@@ -44,17 +43,6 @@ export default defineEventHandler(async (event) => {
     }
   }
   if (!candidates.length) throw createError({ statusCode: 503, message: "近期资讯暂不可用，请稍后再试" })
-  const db = useDatabase()
-  if (!db) throw createError({ statusCode: 503, message: "额度管理暂不可用" })
-  const day = Math.floor((now + 28800000) / 86400000)
-  const expiry = (day + 1) * 86400000 - 28800000
-  const client = getHeader(event, "cf-connecting-ip") || "local"
-  const limit = async (name: string, count: number) => {
-    const digest = await hmacDigest(key, `intelligence:${name}:${day}`)
-    return !!await db.prepare(`INSERT INTO topic_search_limits (key, count, expires_at) VALUES (?, 1, ?)
-      ON CONFLICT(key) DO UPDATE SET count = count + 1 WHERE expires_at <= ? OR count < ? RETURNING count`).get(digest, expiry, now, count)
-  }
-  if (!await limit(`client:${client}`, 3)) throw createError({ statusCode: 429, message: "今日生成次数已用完，请明天再试" })
-  const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt }, { role: "user", content: JSON.stringify({ profile, articles: candidates.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], candidates, () => limit("global", 40))
+  const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt }, { role: "user", content: JSON.stringify({ profile, articles: candidates.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], candidates)
   return { contentVersion: 2, generatedAt: now, ...result, sources: caches.map(c => c.id), notice: "基于已有资讯标题生成，未阅读全文；请核对原文和适用范围。" }
 })
