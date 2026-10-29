@@ -15,14 +15,14 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 describe("intelligence API", () => {
-  it("honors ten requested items across batches without duplicate sources", async () => {
+  it.each([6, 3])("honors ten requested items even when the first batch returns %i", async (firstCount) => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-only-secret-at-least-thirty-two-characters")
     const counts: number[] = []
     vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init: RequestInit) => {
       const body = JSON.parse(init.body as string)
       const input = JSON.parse(body.messages[1].content)
       counts.push(input.count)
-      const items = input.articles.slice(0, input.count).map((item: { id: string }) => ({ id: item.id, summary: "标题描述政策变化", relevance: "若业务适用需核对日期", action: "核对原文适用范围", importance: "high" }))
+      const items = input.articles.slice(0, counts.length === 1 ? firstCount : input.count).map((item: { id: string }) => ({ id: item.id, summary: "标题描述政策变化", relevance: "若业务适用需核对日期", action: "核对原文适用范围", importance: "high" }))
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }] }))
     }))
     const response = await request(undefined, 10)
@@ -31,7 +31,7 @@ describe("intelligence API", () => {
     expect(result.requestedCount).toBe(10)
     expect(result.items).toHaveLength(10)
     expect(new Set(result.items.map((item: { url: string }) => item.url)).size).toBe(10)
-    expect(counts).toEqual([6, 4])
+    expect(counts).toEqual(firstCount === 6 ? [6, 4] : [6, 6, 1])
     expect((await request(undefined, 0)).status).toBe(400)
   })
   it("rejects a length-truncated response even if its JSON is parseable", async () => {
@@ -53,6 +53,7 @@ describe("intelligence API", () => {
       const body = JSON.parse(init.body as string)
       expect(body.model).toBe("google/gemma-4-31b-it:free")
       expect(JSON.stringify(body)).not.toContain("test-only-secret")
+      if (!JSON.parse(body.messages[1].content).articles.some((item: { id: string }) => item.id === "1")) return new Response(JSON.stringify({ choices: [{ message: { content: "{\"items\":[]}" } }] }))
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items: [{ id: "1", summary: "有政策", relevance: "可能相关", action: "查看原文" }, { id: "invented", summary: "x", relevance: "x", action: "x" }] }) } }] }), { status: 200 })
     })
     vi.stubGlobal("fetch", mockFetch)

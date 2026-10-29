@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
     items.push(...result.items)
     const used = new Set(items.map(item => item.id))
     remaining = remaining.filter(item => !used.has(item.id))
-    if (result.items.length < batchCount) break
+    if (!result.items.length) break
   }
   return { contentVersion: 2, generatedAt: now, requestedCount: count, items: sortIntelligence(items), model: [...models].join(", "), sources: caches.map(c => c.id), notice: "基于已有资讯标题生成，未阅读全文；请核对原文和适用范围。" }
 })
