@@ -32,7 +32,7 @@ describe("intelligence API", () => {
     vi.stubGlobal("useDatabase", () => ({ prepare: () => ({ get: async () => ({ count: 1 }) }) }))
     const mockFetch = vi.fn(async (_url: unknown, init: RequestInit) => {
       const body = JSON.parse(init.body as string)
-      expect(body.model).toBe("openrouter/free")
+      expect(body.model).toBe("google/gemma-4-31b-it:free")
       expect(JSON.stringify(body)).not.toContain("test-only-secret")
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items: [{ id: "1", summary: "有政策", relevance: "可能相关", action: "查看原文" }, { id: "invented", summary: "x", relevance: "x", action: "x" }] }) } }] }), { status: 200 })
     })
