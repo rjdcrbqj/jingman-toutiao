@@ -5,9 +5,6 @@ import { Column } from "~/components/column"
 
 export const Route = createFileRoute("/c/$column")({
   component: SectionComponent,
-  beforeLoad: ({ params }) => {
-    if (params.column === "china") throw redirect({ to: "/", replace: true })
-  },
   params: {
     parse: (params) => {
       const column = (Object.keys(columns) as ColumnID[]).find(x => x === params.column.toLowerCase())
