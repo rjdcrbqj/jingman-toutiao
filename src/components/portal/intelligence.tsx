@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import type { IntelligenceItem, IntelligenceProfile } from "@shared/intelligence"
-import { validateProfile } from "@shared/intelligence"
+import { isSelectedTask, validateProfile } from "@shared/intelligence"
 
 interface Report {
+  contentVersion?: number
   day: string
   profileKey: string
   generatedAt: number
@@ -67,7 +68,16 @@ export function Intelligence() {
       void generate()
     }
   }, [configured, editing, today])
-  const tasks = view === "day" ? today?.items ?? [] : reports.filter(r => Date.now() - r.generatedAt < 7 * 86400000).flatMap(r => r.items).filter((item, index, all) => all.findIndex(x => x.url === item.url) === index)
+  const tasks = view === "day" ? today?.items ?? [] : reports.filter(r => Date.now() - r.generatedAt < 7 * 86400000).flatMap(r => r.items).filter((item, index, all) => isSelectedTask(done[item.url]) && all.findIndex(x => x.url === item.url) === index)
+  const setTask = (url: string, state: string) => {
+    try {
+      const next = { ...done, [url]: state }
+      localStorage.setItem(DONE_KEY, JSON.stringify(next))
+      setDone(next)
+    } catch {
+      setError("待办保存失败，请检查浏览器存储")
+    }
+  }
   return (
     <main id="news-content" className="portal-panel intelligence-panel">
       <div className="feed-heading">
@@ -129,6 +139,8 @@ export function Intelligence() {
       </div>
       {error && <p role="alert" className="intelligence-error">{error}</p>}
       {busy && <p role="status">正在生成，免费模型可能需要一些时间…</p>}
+      {view === "day" && today && today.contentVersion !== 2 && <p className="layout-hint">这是旧版日报，尚未按新版要求重新分析。额度可用时点击“重新生成”更新内容；不会自动消耗次数。</p>}
+      {view === "week" && <p className="layout-hint">仅显示近七天你主动加入的事项和已完成事项；浏览资讯不会自动创建任务。</p>}
       {view === "day" && today && (
         <p className="layout-hint">
           生成于
@@ -141,7 +153,7 @@ export function Intelligence() {
           {today.sources.join("、")}
         </p>
       )}
-      {!busy && !tasks.length && <p className="layout-hint">{view === "week" ? "近七天暂无待办。" : today ? "本次没有找到符合条件的资讯。" : configured ? "今天还没有日报。" : "请先填写业务设置。"}</p>}
+      {!busy && !tasks.length && <p className="layout-hint">{view === "week" ? "暂无已加入的待办。可在今日日报中选择“加入待办”。" : today ? "本次没有找到符合条件的资讯。" : configured ? "今天还没有日报。" : "请先填写业务设置。"}</p>}
       {tasks.map(item => (
         <article className="intelligence-item" key={item.url}>
           <h3>
@@ -152,15 +164,15 @@ export function Intelligence() {
             </a>
           </h3>
           <p>
-            <strong>发生了什么：</strong>
-            {item.summary}
+            <strong>资讯要点：</strong>
+            {item.summary.trim() === item.title.trim() ? "当前只有标题信息，适用范围与具体细节需查看原文核实。" : item.summary}
           </p>
           <p>
-            <strong>为什么关注：</strong>
-            {item.relevance}
+            <strong>与你的关系：</strong>
+            {/^[高中低]$/.test(item.relevance.trim()) ? "旧版仅给出优先级，尚未说明与你业务的具体关联。" : item.relevance}
           </p>
           <p>
-            <strong>建议：</strong>
+            <strong>下一步：</strong>
             {item.action}
           </p>
           <small>
@@ -168,25 +180,22 @@ export function Intelligence() {
             {item.date ? ` · ${new Date(item.date).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" })}` : " · 原文日期待核实"}
           </small>
           <div className="intelligence-actions">
-            <button
-              type="button"
-              className="customize-platforms"
-              onClick={() => setDone((old) => {
-                const next = { ...old, [item.url]: old[item.url] === "done" ? "" : "done" }
-                localStorage.setItem(DONE_KEY, JSON.stringify(next))
-                return next
-              })}
-            >
-              {done[item.url] === "done" ? "已完成 ✓" : "标记完成"}
+            <button type="button" className="customize-platforms" onClick={() => setTask(item.url, isSelectedTask(done[item.url]) ? "" : "todo")}>
+              {isSelectedTask(done[item.url]) ? "移出待办" : "加入待办"}
             </button>
+            {isSelectedTask(done[item.url]) && (
+              <button
+                type="button"
+                className="customize-platforms"
+                onClick={() => setTask(item.url, done[item.url] === "done" ? "todo" : "done")}
+              >
+                {done[item.url] === "done" ? "已完成 ✓" : "标记完成"}
+              </button>
+            )}
             <button
               type="button"
               className="customize-platforms"
-              onClick={() => setDone((old) => {
-                const next = { ...old, [item.url]: old[item.url] === "skip" ? "" : "skip" }
-                localStorage.setItem(DONE_KEY, JSON.stringify(next))
-                return next
-              })}
+              onClick={() => setTask(item.url, done[item.url] === "skip" ? "" : "skip")}
             >
               {done[item.url] === "skip" ? "不适用 ✓" : "不适用"}
             </button>

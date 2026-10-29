@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest"
-import { parseIntelligence, validateProfile } from "../shared/intelligence"
+import { isSelectedTask, parseIntelligence, validateProfile } from "../shared/intelligence"
 
 describe("intelligence report validation", () => {
+  it("rejects priority labels masquerading as business relevance", () => {
+    const rows = [{ id: "1", title: "退货窗口延长", url: "https://example.com/a", source: "资讯", date: "" }]
+    for (const relevance of ["高", "中", "低", "高相关", "重要"]) {
+      expect(() => parseIntelligence(JSON.stringify({ items: [{ id: "1", summary: "标题称退货期限变化，站点待核实", action: "核对后台公告的站点和订单日期", relevance }] }), rows)).toThrow()
+    }
+  })
+  it("only includes explicitly selected tasks and preserves completed tasks", () => {
+    expect(isSelectedTask(undefined)).toBe(false)
+    expect(isSelectedTask("skip")).toBe(false)
+    expect(isSelectedTask("todo")).toBe(true)
+    expect(isSelectedTask("done")).toBe(true)
+  })
   it("limits profile inputs and rejects invalid content", () => {
     expect(validateProfile({ platforms: ["亚马逊"], countries: ["美国"], products: "家居", topics: "政策" })).toEqual({ platforms: ["亚马逊"], countries: ["美国"], products: "家居", topics: "政策" })
     expect(() => validateProfile({ platforms: [], countries: [], products: "x".repeat(501), topics: "" })).toThrow()
