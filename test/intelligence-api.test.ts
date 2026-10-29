@@ -15,6 +15,13 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 describe("intelligence API", () => {
+  it("rejects a length-truncated response even if its JSON is parseable", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-only-secret-at-least-thirty-two-characters")
+    vi.stubGlobal("useDatabase", () => ({ prepare: () => ({ get: async () => ({ count: 1 }) }) }))
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "{\"items\":[]}" } }] }))))
+    const response = await request()
+    expect(response.status).toBe(502)
+  })
   it("fails closed when the server key is missing or request origin differs", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "")
     expect((await request()).status).toBe(503)
