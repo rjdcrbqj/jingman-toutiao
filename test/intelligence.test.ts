@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest"
 import { isSelectedTask, parseIntelligence, validateProfile } from "../shared/intelligence"
 
 describe("intelligence report validation", () => {
+  it("rejects observed unsupported assertions and premature inventory advice", () => {
+    const rows = [{ id: "1", title: "退货窗口延长", url: "https://example.com/a", source: "资讯", date: "" }]
+    const item = { id: "1", summary: "标题未说明适用日期", relevance: "若你的订单适用，需核对退货期限", action: "核对后台公告的站点和订单日期" }
+    expect(parseIntelligence(JSON.stringify({ items: [item] }), rows)).toHaveLength(1)
+    expect(() => parseIntelligence(JSON.stringify({ items: [{ ...item, summary: "日期尚未公布" }] }), rows)).toThrow()
+    expect(() => parseIntelligence(JSON.stringify({ items: [{ ...item, action: "提前规划库存缓冲" }] }), rows)).toThrow()
+  })
   it("rejects priority labels masquerading as business relevance", () => {
     const rows = [{ id: "1", title: "退货窗口延长", url: "https://example.com/a", source: "资讯", date: "" }]
     for (const relevance of ["高", "中", "低", "高相关", "重要"]) {
