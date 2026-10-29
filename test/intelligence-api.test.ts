@@ -27,7 +27,7 @@ describe("intelligence API", () => {
     }))
     const response = await request(undefined, 10)
     expect(response.status).toBe(200)
-    const result = await response.json()
+    const result = await response.json() as { requestedCount: number, items: { url: string }[] }
     expect(result.requestedCount).toBe(10)
     expect(result.items).toHaveLength(10)
     expect(new Set(result.items.map((item: { url: string }) => item.url)).size).toBe(10)
