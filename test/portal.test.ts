@@ -15,16 +15,16 @@ describe("公共资讯流", () => {
     const ids = getViewSources("hottest", [])
     expect(ids).toEqual(["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "xiaoyuzhou-crossborder", "policy"])
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).not.toContain("baidu")
+    expect(ids).not.toContain("nowcoder")
     expect(ids).not.toContain("wallstreetcn-hot")
     expect(mergeNews(ids.map(id => response(id, [{}]))).map(entry => entry.sourceId)).toEqual(ids)
-    expect(getViewSources("focus", ["weibo", "amz123"])).toEqual(["weibo", "amz123"])
+    expect(getViewSources("focus", ["chongbuluo-hot", "amz123"])).toEqual(["chongbuluo-hot", "amz123"])
     expect(getViewSources("realtime", [])[0]).toBe("cls-telegraph")
   })
   it("交错展示来源，按原文地址去重，并移除非网页链接", () => {
     const result = mergeNews([
-      response("baidu", [{ title: "甲", url: "https://example.com/one" }, { title: "乙" }]),
-      response("weibo", [{ title: "重复", url: "https://example.com/one" }, { title: "丙" }, { url: "javascript:alert(1)" }]),
+      response("nowcoder", [{ title: "甲", url: "https://example.com/one" }, { title: "乙" }]),
+      response("chongbuluo-hot", [{ title: "重复", url: "https://example.com/one" }, { title: "丙" }, { url: "javascript:alert(1)" }]),
     ])
     expect(result.map(item => item.item.title)).toEqual(["甲", "乙", "丙"])
     expect(result.every(item => item.updatedTime === 1700000000000)).toBe(true)
@@ -32,11 +32,11 @@ describe("公共资讯流", () => {
   })
 
   it("支持平台筛选及标题、来源、摘要的搜索", () => {
-    const all = [response("baidu", [{ title: "城市生活" }]), response("ithome", [{ title: "新产品", extra: { hover: "开源 AI" } }])]
+    const all = [response("nowcoder", [{ title: "城市生活" }]), response("ithome", [{ title: "新产品", extra: { hover: "开源 AI" } }])]
     expect(mergeNews(all, { source: "ithome", query: "ai" })).toHaveLength(1)
     expect(mergeNews(all, { query: "IT之家" })).toHaveLength(1)
     expect(mergeNews(all, { query: "不存在的内容" })).toHaveLength(0)
-    expect(mergeNews(all, { source: "weibo" })).toHaveLength(0)
+    expect(mergeNews(all, { source: "chongbuluo-hot" })).toHaveLength(0)
   })
 
   it("实时视图按真实发布时间排序，无时间的条目仍保留", () => {
@@ -82,10 +82,10 @@ describe("公共资讯流", () => {
   })
 
   it("关注列表沿用合法来源并解析旧别名，分类只返回相关来源", () => {
-    expect(getViewSources("focus", ["bilibili", "bilibili-hot-search", "removed-source"])).toEqual(["bilibili-hot-search"])
+    expect(getViewSources("focus", ["qqvideo", "qqvideo-tv-hotsearch", "removed-source"])).toEqual(["qqvideo-tv-hotsearch"])
     expect(getViewSources("focus", [])).toEqual([])
     expect(getViewSources("tech", [])).toContain("ithome")
-    expect(getViewSources("tech", [])).not.toContain("weibo")
+    expect(getViewSources("tech", [])).not.toContain("chongbuluo-hot")
   })
 
   it("只展示已有摘要与安全图片，缺少内容时不补造", () => {

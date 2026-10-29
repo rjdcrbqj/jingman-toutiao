@@ -29,7 +29,7 @@ function reading(requestId: string, url = "https://news.example/article") {
   return {
     requestId,
     historyVersion: 0,
-    sourceId: "baidu" as const,
+    sourceId: "nowcoder" as const,
     title: "新闻",
     url,
   }
@@ -38,11 +38,11 @@ function reading(requestId: string, url = "https://news.example/article") {
 describe("account persistence", () => {
   it("repeats migration without losing the existing news cache", async () => {
     await db.exec("CREATE TABLE cache (id TEXT PRIMARY KEY, data TEXT)")
-    await db.prepare("INSERT INTO cache VALUES (?, ?)").run("baidu", "kept")
+    await db.prepare("INSERT INTO cache VALUES (?, ?)").run("nowcoder", "kept")
     await migrate()
     await store.createAccount("a", 100)
     await migrate()
-    expect(await db.prepare("SELECT data FROM cache WHERE id = ?").get("baidu")).toEqual({ data: "kept" })
+    expect(await db.prepare("SELECT data FROM cache WHERE id = ?").get("nowcoder")).toEqual({ data: "kept" })
     expect(await store.getAccount("a")).toMatchObject({ id: "a", created_at: 100 })
     const tables = await store.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = ?", ["table"])
     expect(tables.map(row => row.name)).toEqual(expect.arrayContaining([
@@ -62,8 +62,8 @@ describe("account persistence", () => {
     await migrate()
     await store.createAccount("a", 100)
     await store.createAccount("b", 100)
-    expect(await store.updatePreferences("a", 0, { focus: ["baidu"], theme: "light" }, 110)).toEqual({
-      preferences: { focus: ["baidu"], theme: "light", column: "hottest" },
+    expect(await store.updatePreferences("a", 0, { focus: ["nowcoder"], theme: "light" }, 110)).toEqual({
+      preferences: { focus: ["nowcoder"], theme: "light", column: "hottest" },
       version: 1,
     })
     expect(await store.updatePreferences("a", 0, { theme: "dark" }, 120)).toBeNull()
@@ -120,7 +120,7 @@ describe("account persistence", () => {
     expect(await store.addReading("a", reading("request-0001"), 30)).toBe("duplicate")
     expect(await store.getHistory("a")).toEqual({ historyVersion: 0, entries: [{
       requestId: "request-0002",
-      sourceId: "baidu",
+      sourceId: "nowcoder",
       title: "更新",
       url: "https://news.example/article",
       viewedAt: 20,

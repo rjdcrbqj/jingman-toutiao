@@ -47,7 +47,7 @@ function request(account = "account-a", method = "GET", body?: unknown, headers:
 
 describe("preferences HTTP boundary with real sessions and SQLite", () => {
   it("round-trips custom layout over authenticated HTTP and includes it in a CAS conflict snapshot", async () => {
-    const layout = { version: 1, views: { hottest: ["weibo", "baidu"] }, modules: [{ id: "module-ai", name: "AIhot", sources: ["aihot"] }] }
+    const layout = { version: 1, views: { hottest: ["chongbuluo-hot", "nowcoder"] }, modules: [{ id: "module-ai", name: "AIhot", sources: ["aihot"] }] }
     const saved = await request("account-a", "PATCH", { version: 0, patch: { layout } })
     expect(saved.status).toBe(200)
     expect((await saved.json() as PreferencesSnapshot).preferences.layout).toEqual(layout)
@@ -58,13 +58,13 @@ describe("preferences HTTP boundary with real sessions and SQLite", () => {
     expect((await stale.json() as { data: { snapshot: PreferencesSnapshot } }).data.snapshot.preferences.layout).toEqual(layout)
   })
   it("keeps A/B reads and writes independent and returns only their own snapshot", async () => {
-    const a = await request("account-a", "PATCH", { version: 0, patch: { focus: ["baidu"], theme: "dark" } })
+    const a = await request("account-a", "PATCH", { version: 0, patch: { focus: ["nowcoder"], theme: "dark" } })
     expect(a.status).toBe(200)
-    expect(await a.json()).toEqual({ preferences: { focus: ["baidu"], theme: "dark", column: "hottest" }, version: 1 })
+    expect(await a.json()).toEqual({ preferences: { focus: ["nowcoder"], theme: "dark", column: "hottest" }, version: 1 })
     const b = await request("account-b")
     expect(await b.json()).toEqual({ preferences: { focus: [], theme: "auto", column: "hottest" }, version: 0 })
     expect((await request("account-b", "PATCH", { version: 0, patch: { theme: "light" } })).status).toBe(200)
-    expect(await (await request()).json()).toEqual({ preferences: { focus: ["baidu"], theme: "dark", column: "hottest" }, version: 1 })
+    expect(await (await request()).json()).toEqual({ preferences: { focus: ["nowcoder"], theme: "dark", column: "hottest" }, version: 1 })
     expect(a.headers.get("cache-control")).toBe("no-store")
     expect(b.headers.get("cache-control")).toBe("no-store")
   })
@@ -82,14 +82,14 @@ describe("preferences HTTP boundary with real sessions and SQLite", () => {
   })
 
   it("returns a fresh 409 snapshot and rebases only the explicit edit", async () => {
-    await request("account-a", "PATCH", { version: 0, patch: { focus: ["baidu"], theme: "dark" } })
+    await request("account-a", "PATCH", { version: 0, patch: { focus: ["nowcoder"], theme: "dark" } })
     const conflict = await request("account-a", "PATCH", { version: 0, patch: { theme: "light" } })
     expect(conflict.status).toBe(409)
     expect(conflict.headers.get("cache-control")).toBe("no-store")
     const { data: { snapshot } } = await conflict.json() as { data: { snapshot: PreferencesSnapshot } }
-    expect(snapshot).toEqual({ preferences: { focus: ["baidu"], theme: "dark", column: "hottest" }, version: 1 })
+    expect(snapshot).toEqual({ preferences: { focus: ["nowcoder"], theme: "dark", column: "hottest" }, version: 1 })
     const rebased = mergePreferences(snapshot, { theme: "light" })
-    expect(rebased).toEqual({ focus: ["baidu"], theme: "light", column: "hottest" })
+    expect(rebased).toEqual({ focus: ["nowcoder"], theme: "light", column: "hottest" })
     expect(snapshot.preferences.theme).toBe("dark")
     const saved = await request("account-a", "PATCH", { version: snapshot.version, patch: { theme: rebased.theme } })
     expect(await saved.json()).toEqual({ preferences: rebased, version: 2 })

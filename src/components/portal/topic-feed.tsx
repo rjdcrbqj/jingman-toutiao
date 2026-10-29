@@ -18,7 +18,7 @@ import { useFocus } from "~/hooks/useFocus"
 async function getJSON(path: string, signal: AbortSignal): Promise<TopicSearchBatch> {
   const response = await fetch(path, { signal })
   const data = await response.json()
-  if (!response.ok) throw new Error(data.data?.reason === "rsshub_unconfigured" ? "RSSHub搜索尚未配置，仍可前往平台搜索" : response.status === 429 ? "搜索较频繁，稍后可重试" : "暂时无法获取，仍可前往平台搜索")
+  if (!response.ok) throw new Error(response.status === 429 ? "搜索较频繁，稍后可重试" : "暂时无法获取，仍可前往平台搜索")
   if (!Array.isArray(data.items) || !sources[data.id as SourceID] || !["success", "cache"].includes(data.status)) throw new Error("来源返回格式异常")
   return { responses: [data] }
 }
@@ -68,7 +68,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     setRunning(true)
     const keywords = topic.include.slice(0, termCount)
     const jobs: TopicJob<TopicSearchBatch>[] = []
-    const preferred = ["amz123", "weibo", "baidu", "bilibili-hot-search", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
+    const preferred = ["amz123", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
     const ordered = [...ids].sort((a, b) => (!preferred.includes(a) ? 100 : preferred.indexOf(a)) - (!preferred.includes(b) ? 100 : preferred.indexOf(b)))
     const subscriptions = topicFeedSources(ordered, false)
     // Load subscriptions first so a slow search cannot hold back their content.

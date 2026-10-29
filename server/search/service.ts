@@ -1,7 +1,7 @@
 import type { Database } from "db0"
-import type { RSSHubPlatform, SearchReply, SearchRequest } from "@shared/topic-search"
+import type { SearchReply, SearchRequest } from "@shared/topic-search"
 import type { NewsItem } from "@shared/types"
-import { isRSSHubPlatform, searchProviders } from "@shared/topic-search"
+import { searchProviders } from "@shared/topic-search"
 import { createError } from "h3"
 import { hmacDigest, sha256 } from "../account/security"
 import { parseAmzSearch, parseGithubSearch, parseWallstreetSearch } from "./adapters"
@@ -16,7 +16,7 @@ export function validateSearchRequest(value: unknown): SearchRequest {
   return { platform: r.platform as SearchRequest["platform"], q: r.q.trim(), period: r.period as SearchRequest["period"], sort: r.sort as SearchRequest["sort"] }
 }
 export async function searchCacheKey(request: SearchRequest): Promise<string> {
-  return `topic-search:${await sha256(JSON.stringify([request.platform, request.q.toLowerCase(), request.period, request.sort, ...(isRSSHubPlatform(request.platform) ? ["rsshub-v1"] : [])]))}`
+  return `topic-search:${await sha256(JSON.stringify([request.platform, request.q.toLowerCase(), request.period, request.sort]))}`
 }
 export function createSearchStore(db: Database) {
   return {
@@ -44,14 +44,12 @@ interface SearchDependencies {
   setCache: (key: string, reply: SearchReply) => Promise<void>
   takeQuota: (key: string, now: number) => Promise<boolean>
   fetchPage: (url: string, options?: { method: "POST", body: Record<string, unknown> }) => Promise<string>
-  fetchRSSHub?: (platform: RSSHubPlatform, q: string) => Promise<NewsItem[]>
 }
 export function createSearchService(deps: SearchDependencies) {
   const pending = new Map<string, Promise<SearchReply>>()
   return async (input: unknown, client: string): Promise<SearchReply> => {
     const request = validateSearchRequest(input)
     if (!deps.secret) throw createError({ statusCode: 503, message: "主动搜索暂未配置，现有资讯筛选仍可使用" })
-    if (isRSSHubPlatform(request.platform) && !deps.fetchRSSHub) throw createError({ statusCode: 503, message: "订阅搜索尚未配置", data: { reason: "rsshub_unconfigured" } })
     const key = await searchCacheKey(request)
     const id = searchProviders[request.platform].id
     const cached = await deps.getCache(key, id)
@@ -64,9 +62,7 @@ export function createSearchService(deps: SearchDependencies) {
       if (!await deps.takeQuota(quotaKey, now)) throw createError({ statusCode: 429, message: "搜索较频繁，请稍后再试" })
       try {
         let items: NewsItem[]
-        if (isRSSHubPlatform(request.platform)) {
-          items = await deps.fetchRSSHub!(request.platform, request.q)
-        } else {
+        {
           const url = new URL(({ github: "https://api.github.com/search/repositories", amz123: "https://api.amz123.com/global_search/v1/web/search", wallstreetcn: "https://api-one-wscn.awtmt.com/apiv1/search/article" })[request.platform])
           if (request.platform === "github") {
             url.search = new URLSearchParams({ q: request.q, per_page: "20", ...(request.sort === "latest" ? { sort: "updated", order: "desc" } : {}) }).toString()

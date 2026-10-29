@@ -6,7 +6,7 @@ import { useAccount } from "~/hooks/useAccount"
 
 export function Ranking({ id, setId, response, pending, failed, retry }: { id: SourceID, setId: (id: SourceID) => void, response?: SourceResponse, pending: boolean, failed: boolean, retry: () => void }) {
   const { recordReading } = useAccount()
-  const tabs = [["baidu", "百度"], ["weibo", "微博"], ["bilibili-hot-search", "B站"]] as const
+  const tabs = [["amz123", "AMZ123"], ["dny123", "DNY123"], ["policy", "政策发布"]] as const
   const rows = response ? mergeNews([response]).slice(0, 6) : []
   return (
     <section className="portal-panel ranking-panel" aria-labelledby="ranking-title">

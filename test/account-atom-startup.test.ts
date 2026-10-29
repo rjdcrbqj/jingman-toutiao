@@ -25,8 +25,8 @@ describe("account atom startup", () => {
       expect(reads).toEqual([])
       expect(store.get(primitiveMetadataAtom).data.focus).toEqual([])
       const initial = store.get(primitiveMetadataAtom)
-      store.set(primitiveMetadataAtom, { ...initial, action: "sync", data: { ...initial.data, focus: ["baidu"] } })
-      expect(store.get(primitiveMetadataAtom).data.focus).toEqual(["baidu"])
+      store.set(primitiveMetadataAtom, { ...initial, action: "sync", data: { ...initial.data, focus: ["nowcoder"] } })
+      expect(store.get(primitiveMetadataAtom).data.focus).toEqual(["nowcoder"])
       expect(reads).toEqual([])
     } finally {
       vi.unstubAllGlobals()
@@ -44,7 +44,7 @@ describe("account atom startup", () => {
   })
 
   it("still reads legacy guest focus and theme when the account owner requests migration", () => {
-    const values = new Map([["metadata", JSON.stringify({ data: { focus: ["zhihu"] } })], ["color-scheme", JSON.stringify("light")]])
-    expect(readGuestPreferences({ getItem: key => values.get(key) ?? null, setItem: () => {}, removeItem: () => {} })).toEqual({ focus: ["zhihu"], theme: "light", column: "hottest" })
+    const values = new Map([["metadata", JSON.stringify({ data: { focus: ["freebuf"] } })], ["color-scheme", JSON.stringify("light")]])
+    expect(readGuestPreferences({ getItem: key => values.get(key) ?? null, setItem: () => {}, removeItem: () => {} })).toEqual({ focus: ["freebuf"], theme: "light", column: "hottest" })
   })
 })

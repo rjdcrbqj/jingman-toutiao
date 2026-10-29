@@ -1,4 +1,8 @@
 import type { SourceID, SourceResponse } from "@shared/types"
+import { createError, defineEventHandler, getQuery } from "h3"
+import { sources } from "@shared/sources"
+import { TTL } from "@shared/consts"
+import { logger } from "../../utils/logger"
 import { getters } from "#/getters"
 import { getCacheTable } from "#/database/cache"
 import type { CacheInfo } from "#/types"
@@ -19,7 +23,7 @@ export default defineEventHandler(async (event): Promise<SourceResponse> => {
     if (isValid(id)) {
       const redirectID = sources?.[id]?.redirect
       if (redirectID) id = redirectID
-      if (isValid(id)) throw new Error("Invalid source id")
+      if (isValid(id)) throw createError({ statusCode: 404, message: "资讯来源不存在或已停用" })
     }
 
     const cacheTable = await getCacheTable()
@@ -34,9 +38,9 @@ export default defineEventHandler(async (event): Promise<SourceResponse> => {
         // 默认 10 分钟，是低于 TTL 的，但部分 Source 的更新间隔会超过 TTL，甚至有的一天更新一次。
         if (now - cache.updated < sources[id].interval) {
           return {
-            status: "success",
+            status: "cache",
             id,
-            updatedTime: now,
+            updatedTime: cache.updated,
             items: cache.items,
             info,
           }
@@ -65,6 +69,7 @@ export default defineEventHandler(async (event): Promise<SourceResponse> => {
 
     try {
       const newData = (await getters[id]()).slice(0, 30)
+      if (!newData.length) throw createError({ statusCode: 502, message: "来源暂未返回有效资讯" })
       if (cacheTable && newData.length) {
         if (event.context.waitUntil) event.context.waitUntil(cacheTable.set(id, newData))
         else await cacheTable.set(id, newData)
@@ -81,6 +86,7 @@ export default defineEventHandler(async (event): Promise<SourceResponse> => {
       if (cache!) {
         return {
           status: "cache",
+          stale: true,
           id,
           updatedTime: cache.updated,
           items: cache.items,
@@ -93,7 +99,7 @@ export default defineEventHandler(async (event): Promise<SourceResponse> => {
   } catch (e: any) {
     logger.error(e)
     throw createError({
-      statusCode: 500,
+      statusCode: e?.statusCode ?? 502,
       message: e instanceof Error ? e.message : "Internal Server Error",
     })
   }

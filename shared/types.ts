@@ -106,6 +106,7 @@ export interface NewsItem {
 }
 
 export interface SourceResponse {
+  stale?: boolean
   status: "success" | "cache"
   id: SourceID
   updatedTime: number | string

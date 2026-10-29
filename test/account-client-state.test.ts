@@ -4,7 +4,7 @@ import { AccountClientController, AccountRequestError, ColumnRestoration, clearL
 import type { AccountRequest, AccountSession } from "../shared/account-client-state"
 import { emptyLayout } from "../shared/portal-layout"
 
-const guest: AccountPreferences = { focus: ["baidu"], theme: "dark", column: "tech" }
+const guest: AccountPreferences = { focus: ["nowcoder"], theme: "dark", column: "tech" }
 const defaults: AccountPreferences = { focus: [], theme: "auto", column: "hottest" }
 const session = (id: string): AccountSession => ({ account: { id, createdAt: 1 }, identities: [{ provider: "phone", label: "138****0000" }] })
 function deferred<T>() {
@@ -72,16 +72,16 @@ function harness(preferences: AccountPreferences = defaults) {
 
 describe("account client lifecycle", () => {
   it("loads cloud before any upload and never replaces existing cloud with device defaults", async () => {
-    const h = harness({ focus: ["zhihu"], theme: "light", column: "world" })
+    const h = harness({ focus: ["freebuf"], theme: "light", column: "world" })
     const wait = deferred<PreferencesSnapshot>()
     h.intercept((path, options) => path === "/preferences" && !options.method ? wait.promise : undefined)
     const loading = h.client.initialize()
     await Promise.resolve()
     await Promise.resolve()
     expect(h.requests.some(r => (r.body as { patch?: unknown })?.patch)).toBe(false)
-    wait.resolve({ version: 7, preferences: { focus: ["zhihu"], theme: "light", column: "world" } })
+    wait.resolve({ version: 7, preferences: { focus: ["freebuf"], theme: "light", column: "world" } })
     await loading
-    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["zhihu"], theme: "light", column: "world" })
+    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["freebuf"], theme: "light", column: "world" })
     expect(h.persisted).toEqual([])
     expect(h.requests.filter(r => r.body)).toEqual([])
   })
@@ -91,29 +91,29 @@ describe("account client lifecycle", () => {
     expect(h.client.getSnapshot().guestImportAvailable).toBe(true)
     expect(h.client.getSnapshot().preferences.focus).toEqual([])
     await h.client.importGuest()
-    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["baidu"], theme: "dark", column: "hottest" })
+    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["nowcoder"], theme: "dark", column: "hottest" })
     expect(h.client.getSnapshot().guestImportAvailable).toBe(false)
     expect(h.persisted).toEqual([])
   })
   it("does not import over existing or concurrently changed cloud preferences", async () => {
     const h = harness()
     await h.client.initialize()
-    h.setCloud({ version: 1, preferences: { focus: ["zhihu"], theme: "light", column: "world" } })
+    h.setCloud({ version: 1, preferences: { focus: ["freebuf"], theme: "light", column: "world" } })
     await h.client.importGuest()
-    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["zhihu"], theme: "light", column: "world" })
+    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["freebuf"], theme: "light", column: "world" })
     expect(h.requests.filter(r => (r.body as { patch?: unknown })?.patch)).toHaveLength(1)
   })
   it("rebases explicit focus additions/removals, retaining another device's added source", () => {
-    const fresh: PreferencesSnapshot = { version: 4, preferences: { focus: ["baidu", "zhihu"], theme: "light", column: "world" } }
-    expect(rebasePreferenceIntent({ focus: ["baidu"], theme: "dark", column: "tech" }, { focus: ["v2ex"] }, fresh)).toEqual({ focus: ["zhihu", "v2ex"] })
+    const fresh: PreferencesSnapshot = { version: 4, preferences: { focus: ["nowcoder", "freebuf"], theme: "light", column: "world" } }
+    expect(rebasePreferenceIntent({ focus: ["nowcoder"], theme: "dark", column: "tech" }, { focus: ["v2ex"] }, fresh)).toEqual({ focus: ["freebuf", "v2ex"] })
   })
   it("retains explicit focus reordering and another device's newly followed source", () => {
-    const before: AccountPreferences = { ...defaults, focus: ["baidu", "weibo"] }
-    const fresh: PreferencesSnapshot = { version: 2, preferences: { ...defaults, focus: ["baidu", "weibo", "ithome"] } }
-    expect(rebasePreferenceIntent(before, { focus: ["weibo", "baidu"] }, fresh).focus).toEqual(["weibo", "baidu", "ithome"])
+    const before: AccountPreferences = { ...defaults, focus: ["nowcoder", "chongbuluo-hot"] }
+    const fresh: PreferencesSnapshot = { version: 2, preferences: { ...defaults, focus: ["nowcoder", "chongbuluo-hot", "ithome"] } }
+    expect(rebasePreferenceIntent(before, { focus: ["chongbuluo-hot", "nowcoder"] }, fresh).focus).toEqual(["chongbuluo-hot", "nowcoder", "ithome"])
   })
   it("saves authenticated layouts across reload and restores guest layout on logout", async () => {
-    const layout = { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] as ("weibo" | "baidu")[] } }
+    const layout = { ...emptyLayout(), views: { hottest: ["chongbuluo-hot", "nowcoder"] as ("chongbuluo-hot" | "nowcoder")[] } }
     const h = harness()
     await h.client.initialize()
     await h.client.updatePreferences({ layout })
@@ -124,13 +124,13 @@ describe("account client lifecycle", () => {
     expect(h.client.getSnapshot().preferences.layout).toBeUndefined()
   })
   it("409 retries only explicit fields and combines two devices' separate focus additions", async () => {
-    const h = harness({ focus: ["baidu"], theme: "auto", column: "hottest" })
+    const h = harness({ focus: ["nowcoder"], theme: "auto", column: "hottest" })
     await h.client.initialize()
-    h.setCloud({ version: 1, preferences: { focus: ["baidu", "zhihu"], theme: "light", column: "world" } })
-    await h.client.updatePreferences({ focus: ["baidu", "v2ex"] })
-    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["baidu", "zhihu", "v2ex"], theme: "light", column: "world" })
+    h.setCloud({ version: 1, preferences: { focus: ["nowcoder", "freebuf"], theme: "light", column: "world" } })
+    await h.client.updatePreferences({ focus: ["nowcoder", "v2ex"] })
+    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["nowcoder", "freebuf", "v2ex"], theme: "light", column: "world" })
     const writes = h.requests.filter(r => (r.body as { patch?: unknown })?.patch)
-    expect(writes[1].body).toEqual({ version: 1, patch: { focus: ["baidu", "zhihu", "v2ex"] } })
+    expect(writes[1].body).toEqual({ version: 1, patch: { focus: ["nowcoder", "freebuf", "v2ex"] } })
   })
   it("keeps the remote twelfth module on conflict, warns, and still syncs unrelated edits", async () => {
     const common = Array.from({ length: 11 }, (_, i) => ({ id: `module-${i}`, name: `栏目${i}`, sources: ["aihot" as const] }))
@@ -168,7 +168,7 @@ describe("account client lifecycle", () => {
     expect(h.client.getSnapshot().layoutWarning).toBeUndefined()
   })
   it("keeps displayed data and explicit pending changes after network failure, then retries", async () => {
-    const h = harness({ focus: ["baidu"], theme: "auto", column: "hottest" })
+    const h = harness({ focus: ["nowcoder"], theme: "auto", column: "hottest" })
     await h.client.initialize()
     h.intercept((path, o) => path === "/preferences" && o.method === "PATCH" ? Promise.reject(new Error("offline")) : undefined)
     await h.client.updatePreferences({ theme: "dark" })
@@ -198,11 +198,11 @@ describe("account client lifecycle", () => {
     await h.client.initialize()
     const wait = deferred<PreferencesSnapshot>()
     h.intercept((path, o) => path === "/preferences" && o.method === "PATCH" ? wait.promise : undefined)
-    const write = h.client.updatePreferences({ focus: ["zhihu"] })
+    const write = h.client.updatePreferences({ focus: ["freebuf"] })
     const signal = h.requests.at(-1)?.signal
     const generation = h.client.getSnapshot().generation
     await h.client.logout()
-    wait.resolve({ version: 8, preferences: { focus: ["zhihu"], theme: "light", column: "world" } })
+    wait.resolve({ version: 8, preferences: { focus: ["freebuf"], theme: "light", column: "world" } })
     await write
     expect(signal?.aborted).toBe(true)
     expect(h.client.getSnapshot().generation).toBeGreaterThan(generation)
@@ -211,7 +211,7 @@ describe("account client lifecycle", () => {
     expect(h.persisted).toEqual([])
   })
   it("clears A history before B loads and never offers A data as a guest import", async () => {
-    const h = harness({ focus: ["zhihu"], theme: "light", column: "world" })
+    const h = harness({ focus: ["freebuf"], theme: "light", column: "world" })
     await h.client.initialize()
     await h.client.logout()
     h.setUser(session("B"))
@@ -220,7 +220,7 @@ describe("account client lifecycle", () => {
     expect(h.client.getSnapshot().user?.account.id).toBe("B")
     expect(h.client.getSnapshot().history.entries).toEqual([])
     await h.client.importGuest()
-    expect(h.client.getSnapshot().preferences.focus).toEqual(["baidu"])
+    expect(h.client.getSnapshot().preferences.focus).toEqual(["nowcoder"])
     expect(h.clears).toBeGreaterThan(0)
   })
   it("keeps a valid seeded session usable when both login providers are unavailable", async () => {
@@ -232,12 +232,12 @@ describe("account client lifecycle", () => {
     expect(h.requests.some(r => r.path === "/logout")).toBe(true)
   })
   it("preserves displayed cloud preferences when a refresh fails", async () => {
-    const h = harness({ focus: ["zhihu"], theme: "light", column: "world" })
+    const h = harness({ focus: ["freebuf"], theme: "light", column: "world" })
     await h.client.initialize()
     h.intercept(path => path === "/session" ? Promise.reject(new Error("offline")) : undefined)
     await h.client.refreshSession()
     expect(h.client.getSnapshot().status).toBe("error")
-    expect(h.client.getSnapshot().preferences.focus).toEqual(["zhihu"])
+    expect(h.client.getSnapshot().preferences.focus).toEqual(["freebuf"])
     expect(h.client.getSnapshot().user?.account.id).toBe("A")
   })
   it("does not report logout success if server revocation failed, and retries revocation", async () => {
@@ -264,7 +264,7 @@ describe("account client lifecycle", () => {
     const h = harness()
     await h.client.initialize()
     h.intercept((path, o) => path === "/history" && o.method === "POST" ? Promise.reject(new AccountRequestError(409, { data: { snapshot: { historyVersion: 1, entries: [] } } })) : undefined)
-    await h.client.recordReading({ sourceId: "baidu", title: "Read", url: "https://example.com/a" })
+    await h.client.recordReading({ sourceId: "nowcoder", title: "Read", url: "https://example.com/a" })
     await h.client.retry()
     expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [] })
     expect(h.requests.filter(r => r.path === "/history" && (r.body as { requestId?: string })?.requestId)).toHaveLength(1)
@@ -277,14 +277,14 @@ describe("account client lifecycle", () => {
     h.intercept((path, o) => path === "/history" && !o.method && ++reads === 1 ? wait.promise : undefined)
     const read = h.client.loadHistory()
     await h.client.deleteHistory()
-    wait.resolve({ historyVersion: 0, entries: [{ requestId: "old-click", sourceId: "baidu", title: "deleted", url: "https://example.com/a", viewedAt: 10 }] })
+    wait.resolve({ historyVersion: 0, entries: [{ requestId: "old-click", sourceId: "nowcoder", title: "deleted", url: "https://example.com/a", viewedAt: 10 }] })
     await read
     expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [] })
   })
   it("uses the authoritative deletion list after another device deleted a different URL", async () => {
     const h = harness()
-    const a = { requestId: "click-a-id", sourceId: "baidu" as const, title: "A", url: "https://example.com/a", viewedAt: 2 }
-    const b = { requestId: "click-b-id", sourceId: "baidu" as const, title: "B", url: "https://example.com/b", viewedAt: 1 }
+    const a = { requestId: "click-a-id", sourceId: "nowcoder" as const, title: "A", url: "https://example.com/a", viewedAt: 2 }
+    const b = { requestId: "click-b-id", sourceId: "nowcoder" as const, title: "B", url: "https://example.com/b", viewedAt: 1 }
     h.setHistory({ historyVersion: 0, entries: [a, b] })
     await h.client.initialize()
     // Another device deletes A; this device still displays its earlier A/B snapshot.
@@ -299,9 +299,9 @@ describe("account client lifecycle", () => {
   })
   it("confirms overlapping single deletions without retaining either deleted URL", async () => {
     const h = harness()
-    const a = { requestId: "click-a-id", sourceId: "baidu" as const, title: "A", url: "https://example.com/a", viewedAt: 3 }
-    const b = { requestId: "click-b-id", sourceId: "baidu" as const, title: "B", url: "https://example.com/b", viewedAt: 2 }
-    const c = { requestId: "click-c-id", sourceId: "baidu" as const, title: "C", url: "https://example.com/c", viewedAt: 1 }
+    const a = { requestId: "click-a-id", sourceId: "nowcoder" as const, title: "A", url: "https://example.com/a", viewedAt: 3 }
+    const b = { requestId: "click-b-id", sourceId: "nowcoder" as const, title: "B", url: "https://example.com/b", viewedAt: 2 }
+    const c = { requestId: "click-c-id", sourceId: "nowcoder" as const, title: "C", url: "https://example.com/c", viewedAt: 1 }
     h.setHistory({ historyVersion: 0, entries: [a, b, c] })
     await h.client.initialize()
     const firstAck = deferred<{ historyVersion: number }>()
@@ -329,8 +329,8 @@ describe("account client lifecycle", () => {
   })
   it("keeps the old display version if deletion succeeds but authoritative refresh fails", async () => {
     const h = harness()
-    const a = { requestId: "click-a-id", sourceId: "baidu" as const, title: "A", url: "https://example.com/a", viewedAt: 2 }
-    const b = { requestId: "click-b-id", sourceId: "baidu" as const, title: "B", url: "https://example.com/b", viewedAt: 1 }
+    const a = { requestId: "click-a-id", sourceId: "nowcoder" as const, title: "A", url: "https://example.com/a", viewedAt: 2 }
+    const b = { requestId: "click-b-id", sourceId: "nowcoder" as const, title: "B", url: "https://example.com/b", viewedAt: 1 }
     h.setHistory({ historyVersion: 0, entries: [a, b] })
     await h.client.initialize()
     h.intercept((path, options) => path === "/history" && !options.method ? Promise.reject(new Error("offline refresh")) : undefined)
@@ -374,7 +374,7 @@ describe("account client lifecycle", () => {
     await h.client.initialize()
     const wait = deferred<HistorySnapshot>()
     const started = deferred<void>()
-    const entry = { requestId: "new-click-id", sourceId: "baidu" as const, title: "new click", url: "https://example.com/new", viewedAt: 1 }
+    const entry = { requestId: "new-click-id", sourceId: "nowcoder" as const, title: "new click", url: "https://example.com/new", viewedAt: 1 }
     let reads = 0
     h.intercept((path, options) => {
       if (path === "/history" && !options.method && ++reads === 1) {
@@ -386,7 +386,7 @@ describe("account client lifecycle", () => {
     const deletion = h.client.deleteHistory()
     await started.promise
     await h.client.loadHistory()
-    await h.client.recordReading({ sourceId: "baidu", title: "new click", url: entry.url })
+    await h.client.recordReading({ sourceId: "nowcoder", title: "new click", url: entry.url })
     wait.resolve({ historyVersion: 1, entries: [] })
     expect(await deletion).toBe(true)
     expect(h.client.getSnapshot().history).toEqual({ historyVersion: 1, entries: [entry] })
@@ -425,7 +425,7 @@ describe("account client lifecycle", () => {
     await deletionCommitted.promise
     // A real ordinary GET supplies version 1 before this click begins; no v0 POST is accepted.
     await h.client.loadHistory()
-    const reading = h.client.recordReading({ sourceId: "baidu", title: "confirmed click", url: `https://example.com/${target}` })
+    const reading = h.client.recordReading({ sourceId: "nowcoder", title: "confirmed click", url: `https://example.com/${target}` })
     const input = await readingStarted.promise
     expect(input.historyVersion).toBe(1)
     captureAuthoritative = true
@@ -464,12 +464,12 @@ describe("account client lifecycle", () => {
     h.intercept((p, o) => p === "/preferences" && !o.method ? wait.promise : undefined)
     const loading = h.client.initialize()
     while (!h.client.getSnapshot().user) await Promise.resolve()
-    await h.client.updatePreferences({ focus: ["baidu", "v2ex"] })
+    await h.client.updatePreferences({ focus: ["nowcoder", "v2ex"] })
     expect(h.requests.filter(r => r.body)).toEqual([])
-    h.setCloud({ version: 4, preferences: { focus: ["zhihu"], theme: "light", column: "world" } })
-    wait.resolve({ version: 4, preferences: { focus: ["zhihu"], theme: "light", column: "world" } })
+    h.setCloud({ version: 4, preferences: { focus: ["freebuf"], theme: "light", column: "world" } })
+    wait.resolve({ version: 4, preferences: { focus: ["freebuf"], theme: "light", column: "world" } })
     await loading
-    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["zhihu", "v2ex"], theme: "light", column: "world" })
+    expect(h.client.getSnapshot().preferences).toEqual({ focus: ["freebuf", "v2ex"], theme: "light", column: "world" })
   })
   it("does not write guest storage for edits made while the Cookie identity is still unresolved", async () => {
     const h = harness()
@@ -507,7 +507,7 @@ describe("account client lifecycle", () => {
     h.intercept(undefined)
     h.setUser(session("B"))
     await h.client.refreshSession()
-    wait.resolve({ historyVersion: 9, entries: [{ requestId: "A-only-click", sourceId: "baidu", title: "A private record", url: "https://example.com/a", viewedAt: 1 }] })
+    wait.resolve({ historyVersion: 9, entries: [{ requestId: "A-only-click", sourceId: "nowcoder", title: "A private record", url: "https://example.com/a", viewedAt: 1 }] })
     await old
     expect(h.client.getSnapshot().user?.account.id).toBe("B")
     expect(h.client.getSnapshot().history).toEqual({ historyVersion: 0, entries: [] })
@@ -516,7 +516,7 @@ describe("account client lifecycle", () => {
     const h = harness()
     await h.client.initialize()
     h.intercept((p, o) => p === "/history" && o.method === "POST" ? Promise.reject(new Error("offline")) : undefined)
-    await h.client.recordReading({ sourceId: "baidu", title: "Read", url: "https://example.com/a" })
+    await h.client.recordReading({ sourceId: "nowcoder", title: "Read", url: "https://example.com/a" })
     expect(h.client.getSnapshot().historyStatus).toBe("pending")
     h.intercept(undefined)
     await h.client.retry()
@@ -524,12 +524,12 @@ describe("account client lifecycle", () => {
     expect(writes).toHaveLength(2)
     expect(writes[0].body).toEqual(writes[1].body)
     await h.client.logout()
-    await h.client.recordReading({ sourceId: "baidu", title: "guest", url: "https://example.com/g" })
+    await h.client.recordReading({ sourceId: "nowcoder", title: "guest", url: "https://example.com/g" })
     expect(h.requests.filter(r => r.path === "/history" && r.body)).toHaveLength(2)
   })
   it("keeps history visible and reports failure until deletion is confirmed", async () => {
     const h = harness()
-    const entry = { requestId: "keep-record", sourceId: "baidu", title: "Read", url: "https://example.com/a", viewedAt: 1 }
+    const entry = { requestId: "keep-record", sourceId: "nowcoder", title: "Read", url: "https://example.com/a", viewedAt: 1 }
     h.intercept((p, o) => p === "/history" && !o.method ? Promise.resolve({ historyVersion: 0, entries: [entry] }) : undefined)
     await h.client.initialize()
     h.intercept((p, o) => p === "/history/delete" && o.method === "POST" ? Promise.reject(new Error("offline")) : undefined)
@@ -581,10 +581,10 @@ describe("account client lifecycle", () => {
     const old = deferred<HistorySnapshot>()
     const recent = deferred<HistorySnapshot>()
     h.intercept((p, o) => p === "/history" && o.method === "POST" ? (o.body as { title: string }).title === "old" ? old.promise : recent.promise : undefined)
-    const first = h.client.recordReading({ sourceId: "baidu", title: "old", url: "https://example.com/old" })
-    const second = h.client.recordReading({ sourceId: "baidu", title: "recent", url: "https://example.com/recent" })
-    const recentEntry = { requestId: "recent-id", sourceId: "baidu" as const, title: "recent", url: "https://example.com/recent", viewedAt: 2 }
-    const oldEntry = { requestId: "old-id", sourceId: "baidu" as const, title: "old", url: "https://example.com/old", viewedAt: 1 }
+    const first = h.client.recordReading({ sourceId: "nowcoder", title: "old", url: "https://example.com/old" })
+    const second = h.client.recordReading({ sourceId: "nowcoder", title: "recent", url: "https://example.com/recent" })
+    const recentEntry = { requestId: "recent-id", sourceId: "nowcoder" as const, title: "recent", url: "https://example.com/recent", viewedAt: 2 }
+    const oldEntry = { requestId: "old-id", sourceId: "nowcoder" as const, title: "old", url: "https://example.com/old", viewedAt: 1 }
     recent.resolve({ historyVersion: 0, entries: [recentEntry] })
     await second
     old.resolve({ historyVersion: 0, entries: [oldEntry] })
@@ -645,7 +645,7 @@ describe("cookie transport and guest storage", () => {
     expect(calls[0].init?.headers).toEqual({ "Content-Type": "application/json" })
   })
   it("never migrates old JWT account metadata into the guest import candidate", () => {
-    const values = new Map([["jwt", "old-token"], ["metadata", JSON.stringify({ data: { focus: ["zhihu"] } })], ["color-scheme", JSON.stringify("light")]])
+    const values = new Map([["jwt", "old-token"], ["metadata", JSON.stringify({ data: { focus: ["freebuf"] } })], ["color-scheme", JSON.stringify("light")]])
     const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => {
       values.set(k, v)
     }, removeItem: (k: string) => {
@@ -654,7 +654,7 @@ describe("cookie transport and guest storage", () => {
     expect(readGuestPreferences(storage)).toEqual({ focus: [], theme: "dark", column: "hottest" })
     saveGuestPreferences(storage, guest)
     expect(readGuestPreferences(storage)).toEqual(guest)
-    expect(values.get("metadata")).toContain("zhihu")
+    expect(values.get("metadata")).toContain("freebuf")
   })
   it("clears only retired account keys, preserving guest and unrelated browser storage", () => {
     const values = new Map([["jwt", "old-token"], ["user", "old-user"], ["login", "old-config"], ["metadata", "old-account-focus"], ["color-scheme", "\"light\""], ["unrelated", "keep"]])

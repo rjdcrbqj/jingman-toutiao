@@ -2,6 +2,7 @@ import type { ColumnID, SourceID } from "./types"
 import { columns } from "./metadata"
 import { sources } from "./sources"
 import { hottestPrioritySources } from "./portal"
+import { withoutRetiredSources } from "./retired-sources"
 
 export interface CustomModule {
   id: string
@@ -20,6 +21,7 @@ function record(v: unknown, keys: string[]): Record<string, unknown> {
   return v as Record<string, unknown>
 }
 function sourceList(v: unknown): SourceID[] {
+  v = withoutRetiredSources(v)
   if (!Array.isArray(v) || v.length > 24 || new Set(v).size !== v.length
     || !v.every(id => typeof id === "string" && Object.prototype.hasOwnProperty.call(sources, id) && !sources[id as SourceID].redirect)) {
     throw new Error("请选择有效平台，每个栏目最多24个平台")
@@ -38,7 +40,6 @@ export function validateLayout(value: unknown): PortalLayout {
     if (typeof m.id !== "string" || !/^module-[\w-]{1,50}$/.test(m.id)) throw new Error("无效的栏目标识")
     if (typeof m.name !== "string" || !m.name.trim() || m.name.trim().length > 24 || [...m.name].some(c => c.charCodeAt(0) < 32)) throw new Error("栏目名称请输入1至24个字符")
     const ids = sourceList(m.sources)
-    if (!ids.length) throw new Error("每个自定义栏目至少选择一个平台")
     return { id: m.id, name: m.name.trim(), sources: ids }
   })
   if (new Set(result.modules.map(m => m.id)).size !== result.modules.length

@@ -2,21 +2,21 @@ import { readFileSync } from "node:fs"
 import { createDatabase } from "db0"
 import sqlite from "db0/connectors/better-sqlite3"
 import { describe, expect, it } from "vitest"
-import { validateWebSearch, webReplyLabel, webResultSource, webSearchDomains, webSearchPayload } from "../shared/topic-web-search"
+import { validateWebSearch, webReplyLabel, webSearchDomains, webSearchPayload } from "../shared/topic-web-search"
 import { createWebSearchService, createWebSearchStore, dailySearchLimit, parseWebSearch } from "../server/search/web-search"
 
 const now = Date.parse("2026-10-21T09:00:00Z")
-const input = { q: "跨境电商", period: "7d", sort: "latest", platforms: ["zhihu", "bilibili-hot-search"] }
+const input = { q: "跨境电商", period: "7d", sort: "latest", platforms: ["freebuf", "amz123"] }
 const fixture = { code: 200, data: { webPages: { value: [
-  { name: "<em>跨境电商</em> 视频", url: "https://www.bilibili.com/video/BV123", snippet: "公开摘要", datePublished: "2026-10-20T12:00:00+08:00" },
-  { name: "跨境问答", url: "https://www.zhihu.com/question/123", snippet: "相关讨论" },
-  { name: "恶意冒充", url: "https://www.zhihu.com.evil.example/question/1" },
+  { name: "<em>跨境电商</em> 视频", url: "https://www.amz123.com/video/BV123", snippet: "公开摘要", datePublished: "2026-10-20T12:00:00+08:00" },
+  { name: "跨境问答", url: "https://www.freebuf.com/question/123", snippet: "相关讨论" },
+  { name: "恶意冒充", url: "https://www.freebuf.com.evil.example/question/1" },
 ] } } }
 const deps = () => ({ key: "test-key", secret: "test-secret", dailyLimit: 100, now: () => now, getCache: async () => undefined, setCache: async () => {}, takeQuota: async () => true, fetchSearch: async () => JSON.stringify(fixture) })
 
 describe("跨站网页搜索", () => {
-  it("百度和贴吧同时选择时优先最具体域名，保持贴吧来源", () => {
-    expect(webResultSource(new URL("https://tieba.baidu.com/p/123"), ["baidu", "tieba"])).toBe("tieba")
+  it("退役来源不能进入跨站搜索", () => {
+    expect(() => validateWebSearch({ ...input, platforms: ["baidu", "tieba"] })).toThrow()
   })
   it("空缓存失败回退的状态和原时间传到前端，不冒充搜索成功", () => {
     const reply = { provider: "bocha", status: "cache", responses: [], updatedTime: now, notice: "跨站搜索暂不可用，显示此前索引缓存" }
@@ -28,8 +28,8 @@ describe("跨站网页搜索", () => {
   })
   it("按已注册平台生成域名，不允许任意网址和未知平台", () => {
     const req = validateWebSearch(input)
-    expect(webSearchDomains(req.platforms)).toContain("bilibili.com")
-    expect(webSearchDomains(req.platforms)).toContain("zhihu.com")
+    expect(webSearchDomains(req.platforms)).toContain("amz123.com")
+    expect(webSearchDomains(req.platforms)).toContain("freebuf.com")
     expect(() => validateWebSearch({ ...input, platforms: ["http://127.0.0.1"] })).toThrow()
     expect(() => validateWebSearch({ ...input, endpoint: "http://127.0.0.1" })).toThrow()
     expect(() => validateWebSearch({ ...input, platforms: [] })).toThrow()
@@ -38,9 +38,9 @@ describe("跨站网页搜索", () => {
   it("按实际域名分配来源，去HTML并保留日期，忽略范围外或伪造网站", () => {
     const rows = parseWebSearch(JSON.stringify(fixture), validateWebSearch(input), now)
     expect(rows).toHaveLength(2)
-    expect(rows.find(r => r.id === "bilibili-hot-search")?.items[0]).toMatchObject({ title: "跨境电商 视频", url: "https://www.bilibili.com/video/BV123", pubDate: Date.parse("2026-10-20T12:00:00+08:00") })
-    expect(rows.find(r => r.id === "zhihu")?.items).toHaveLength(1)
-    expect(rows.find(r => r.id === "zhihu")?.items[0].pubDate).toBeUndefined()
+    expect(rows.find(r => r.id === "amz123")?.items[0]).toMatchObject({ title: "跨境电商 视频", url: "https://www.amz123.com/video/BV123", pubDate: Date.parse("2026-10-20T12:00:00+08:00") })
+    expect(rows.find(r => r.id === "freebuf")?.items).toHaveLength(1)
+    expect(rows.find(r => r.id === "freebuf")?.items[0].pubDate).toBeUndefined()
     expect(rows.flatMap(r => r.items).every(i => typeof i.extra?.info === "string" && i.extra.info.includes("博查索引"))).toBe(true)
   })
   it("真实空数组可为空；无结构、鉴权错误和无效行不冒充空结果", () => {
@@ -70,7 +70,7 @@ describe("跨站网页搜索", () => {
     const search = createWebSearchService({ ...deps(), fetchSearch: async (body) => {
       calls++
       expect(body).toMatchObject({ query: "跨境电商", freshness: "oneWeek", count: 50, summary: true })
-      expect(body.include.split("|").sort()).toEqual(["bilibili.com", "zhihu.com"])
+      expect(body.include.split("|").sort()).toEqual(["amz123.com", "freebuf.com"])
       expect(body).not.toHaveProperty("cookie")
       return JSON.stringify(fixture)
     } })

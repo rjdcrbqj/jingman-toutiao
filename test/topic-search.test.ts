@@ -8,11 +8,10 @@ import type { SearchReply } from "../shared/topic-search"
 
 const now = Date.parse("2026-10-21T08:00:00Z")
 const html = `<title>百度资讯搜索_跨境</title><div id="content_left"><div tpl="news-normal"><h3><a href="https://example.com/a"><em>跨境</em> 新政</a></h3><span aria-label="发布于：2小时前">2小时前</span><span aria-label="摘要 新闻详情 摘要结束">新闻详情</span><span aria-label="新闻来源：原报社">原报社</span></div></div>`
-const request = { platform: "baidu", q: "跨境", period: "7d", sort: "latest" } as const
+const request = { platform: "github", q: "跨境", period: "7d", sort: "latest" } as const
 describe("主题主动搜索", () => {
-  it("已验证的微博和贴吧可以主动搜索", () => {
-    expect(validateSearchRequest({ ...request, platform: "weibo" }).platform).toBe("weibo")
-    expect(validateSearchRequest({ ...request, platform: "tieba" }).platform).toBe("tieba")
+  it("退役来源不可主动搜索", () => {
+    for (const platform of ["weibo", "tieba", "baidu"]) expect(() => validateSearchRequest({ ...request, platform })).toThrow()
   })
   it("aMZ123主动搜索只接收文章原链、纯文本与真实发布时间", () => {
     const rows = [{ title: "<em>跨境电商</em> 新规", target_url: "https://www.amz123.com/t/news1", description: "<p>出口物流变化</p>", extra_data: { published_at: now / 1000, author: { name: "作者" } } }, { title: "坏链接", target_url: "https://evil.com/t/news1" }]

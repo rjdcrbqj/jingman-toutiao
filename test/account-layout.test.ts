@@ -10,10 +10,10 @@ import type { CustomModule, PortalLayout } from "../shared/portal-layout"
 import type { AccountPreferences } from "../shared/account"
 
 it("旧设备的今日热点列表排除非跨境来源并保留跨境来源顺序，其他栏目不受影响", () => {
-  const layout = validateLayout({ version: 1, views: { hottest: ["ithome", "dny123", "aihot", "amz123", "baidu"], focus: ["ithome", "aihot"] }, modules: [] })
+  const layout = validateLayout({ version: 1, views: { hottest: ["ithome", "dny123", "aihot", "amz123", "nowcoder"], focus: ["ithome", "aihot"] }, modules: [] })
   expect(layoutSources("hottest", ["amz123"], layout)).toEqual(["dny123", "amz123"])
   expect(layoutSources("focus", [], layout)).toEqual(["ithome", "aihot"])
-  expect(layout.views.hottest).toEqual(["ithome", "dny123", "aihot", "amz123", "baidu"])
+  expect(layout.views.hottest).toEqual(["ithome", "dny123", "aihot", "amz123", "nowcoder"])
   expect(layoutSources("hottest", ["amz123"], { ...layout, views: { hottest: [] } })).toEqual([])
 })
 
@@ -27,24 +27,24 @@ describe("自定义平台与栏目", () => {
     expect(layoutSources("hottest", [], { ...layout, views: { hottest: ["policy", "dny123", "amz123"] } })).toEqual(["dny123", "amz123", "policy"])
   })
   it("移动微博到百度前面，保留其他平台的顺序且不改变输入", () => {
-    const ids = ["baidu", "weibo", "ithome"]
-    expect(moveItem(ids, "weibo", "baidu")).toEqual(["weibo", "baidu", "ithome"])
-    expect(moveItem(ids, "baidu", "ithome", "after")).toEqual(["weibo", "ithome", "baidu"])
-    expect(moveItem(ids, "missing", "baidu")).toEqual(ids)
-    expect(moveItem(ids, "baidu", "baidu")).toEqual(ids)
-    expect(ids).toEqual(["baidu", "weibo", "ithome"])
+    const ids = ["nowcoder", "chongbuluo-hot", "ithome"]
+    expect(moveItem(ids, "chongbuluo-hot", "nowcoder")).toEqual(["chongbuluo-hot", "nowcoder", "ithome"])
+    expect(moveItem(ids, "nowcoder", "ithome", "after")).toEqual(["chongbuluo-hot", "ithome", "nowcoder"])
+    expect(moveItem(ids, "missing", "nowcoder")).toEqual(ids)
+    expect(moveItem(ids, "nowcoder", "nowcoder")).toEqual(ids)
+    expect(ids).toEqual(["nowcoder", "chongbuluo-hot", "ithome"])
   })
   it("每个栏目单独保存选择与排序，允许明确清空和恢复默认", () => {
-    const l: PortalLayout = { ...emptyLayout(), views: { china: ["weibo", "baidu"], tech: [] } }
-    expect(layoutSources("china", ["baidu", "weibo"], l)).toEqual(["weibo", "baidu"])
+    const l: PortalLayout = { ...emptyLayout(), views: { china: ["chongbuluo-hot", "nowcoder"], tech: [] } }
+    expect(layoutSources("china", ["nowcoder", "chongbuluo-hot"], l)).toEqual(["chongbuluo-hot", "nowcoder"])
     expect(layoutSources("tech", ["ithome"], l)).toEqual([])
     expect(layoutSources("finance", ["amz123"], l)).toEqual(["amz123"])
   })
   it("接受命名栏目与活动栏目，并使用深复制", () => {
-    const input = { version: 1, views: { hottest: ["weibo", "baidu"] }, modules: [{ id: "module-ai", name: " AIhot ", sources: ["aihot"] }], activeModule: "module-ai" }
+    const input = { version: 1, views: { hottest: ["chongbuluo-hot", "nowcoder"] }, modules: [{ id: "module-ai", name: " AIhot ", sources: ["aihot"] }], activeModule: "module-ai" }
     const layout = validateLayout(input)
     expect(layout.modules[0].name).toBe("AIhot")
-    input.modules[0].sources.push("baidu")
+    input.modules[0].sources.push("nowcoder")
     expect(layout.modules[0].sources).toEqual(["aihot"])
     expect(validatePreferencesPatch({ layout })).toEqual({ layout })
   })
@@ -52,15 +52,14 @@ describe("自定义平台与栏目", () => {
     null,
     [],
     { ...emptyLayout(), version: 2 },
-    { ...emptyLayout(), views: { constructor: ["baidu"] } },
+    { ...emptyLayout(), views: { constructor: ["nowcoder"] } },
     { ...emptyLayout(), views: { china: ["unknown"] } },
-    { ...emptyLayout(), views: { china: ["weibo", "weibo"] } },
-    { ...emptyLayout(), views: { china: Array.from({ length: 25 }, () => "weibo") } },
+    { ...emptyLayout(), views: { china: ["chongbuluo-hot", "chongbuluo-hot"] } },
+    { ...emptyLayout(), views: { china: Array.from({ length: 25 }, () => "chongbuluo-hot") } },
     { ...emptyLayout(), activeModule: "module-missing" },
     { ...emptyLayout(), modules: [{ id: "../x", name: "test", sources: ["aihot"] }] },
     { ...emptyLayout(), modules: [{ id: "module-a", name: " ", sources: ["aihot"] }] },
     { ...emptyLayout(), modules: [{ id: "module-a", name: "x".repeat(25), sources: ["aihot"] }] },
-    { ...emptyLayout(), modules: [{ id: "module-a", name: "test", sources: [] }] },
     { ...emptyLayout(), modules: [{ id: "module-a", name: "test", sources: ["constructor"] }] },
     { ...emptyLayout(), modules: Array.from({ length: 13 }, (_, i) => ({ id: `module-${i}`, name: String(i), sources: ["aihot"] })) },
     { ...emptyLayout(), modules: [{ id: "module-a", name: "AI", sources: ["aihot"] }, { id: "module-a", name: "AI2", sources: ["aihot"] }] },
@@ -69,7 +68,7 @@ describe("自定义平台与栏目", () => {
   it("发生冲突时只修改本次操作的栏目，保留另一设备新增的模块", () => {
     const before = emptyLayout()
     const fresh: PortalLayout = { ...emptyLayout(), views: { tech: ["ithome"] }, modules: [{ id: "module-commerce", name: "跨境电商", sources: ["amz123"] }] }
-    const changed: PortalLayout = { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] } }
+    const changed: PortalLayout = { ...emptyLayout(), views: { hottest: ["chongbuluo-hot", "nowcoder"] } }
     expect(rebaseLayout(before, changed, fresh)).toEqual({ ...fresh, views: { ...fresh.views, ...changed.views } })
   })
   it("删掉明确删除的模块，保留远端新增和未修改的模块字段", () => {
@@ -77,17 +76,17 @@ describe("自定义平台与栏目", () => {
     const b: CustomModule = { id: "module-b", name: "跨境电商", sources: ["amz123"] }
     const before = { ...emptyLayout(), modules: [a, b] }
     const local: PortalLayout = { ...emptyLayout(), modules: [{ ...a, sources: ["aihot", "ithome"] }] }
-    const fresh: PortalLayout = { ...emptyLayout(), modules: [{ ...a, name: "远端改名" }, b, { id: "module-c", name: "新闻", sources: ["baidu"] }] }
+    const fresh: PortalLayout = { ...emptyLayout(), modules: [{ ...a, name: "远端改名" }, b, { id: "module-c", name: "新闻", sources: ["nowcoder"] }] }
     expect(rebaseLayout(before, local, fresh).modules).toEqual([{ ...local.modules[0], name: "远端改名" }, fresh.modules[2]])
   })
   it("刷新游客设置后仍保留布局，旧版游客设置继续兼容", () => {
     const map = new Map()
     const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => map.set(k, v), removeItem: (k: string) => map.delete(k) }
-    const p: AccountPreferences = { focus: [], theme: "dark", column: "hottest", layout: { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] } } }
+    const p: AccountPreferences = { focus: [], theme: "dark", column: "hottest", layout: { ...emptyLayout(), views: { hottest: ["chongbuluo-hot", "nowcoder"] } } }
     saveGuestPreferences(storage, p)
     expect(readGuestPreferences(storage)).toEqual(p)
-    storage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify({ focus: ["baidu"], theme: "light", column: "tech" }))
-    expect(readGuestPreferences(storage)).toEqual({ focus: ["baidu"], theme: "light", column: "tech" })
+    storage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify({ focus: ["nowcoder"], theme: "light", column: "tech" }))
+    expect(readGuestPreferences(storage)).toEqual({ focus: ["nowcoder"], theme: "light", column: "tech" })
   })
   it("两设备同时新增同名栏目时保留两个模块，并给冲突名称加后缀", () => {
     const before = emptyLayout()
@@ -117,7 +116,7 @@ describe("自定义平台与栏目", () => {
       await store.createAccount("b")
       await db.exec(readFileSync("migrations/0003_portal_layout.sql", "utf8"))
       expect((await store.getPreferences("a"))?.preferences).toEqual({ focus: [], theme: "auto", column: "hottest" })
-      const layout: PortalLayout = { ...emptyLayout(), views: { hottest: ["weibo", "baidu"] } }
+      const layout: PortalLayout = { ...emptyLayout(), views: { hottest: ["chongbuluo-hot", "nowcoder"] } }
       expect((await store.updatePreferences("a", 0, { layout }))?.preferences.layout).toEqual(layout)
       expect(await store.updatePreferences("a", 0, { layout: emptyLayout() })).toBeNull()
       expect((await store.getPreferences("b"))?.preferences.layout).toBeUndefined()

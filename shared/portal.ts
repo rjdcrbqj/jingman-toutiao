@@ -9,7 +9,7 @@ export interface FeedEntry {
   cached: boolean
 }
 
-export const featuredSources = ["baidu", "weibo", "bilibili-hot-search", "amz123", "cls-hot", "ithome", "github-trending-today"] as SourceID[]
+export const featuredSources = ["amz123", "cls-hot", "ithome", "github-trending-today"] as SourceID[]
 export const hottestPrioritySources = ["amz123", "dny123", "cifnews", "ikjzd", "marketplacepulse", "xiaoyuzhou-crossborder", "policy"] as SourceID[]
 export const quickSources = ["cls-telegraph", "amz123", "aihot", "wallstreetcn-quick"] as SourceID[]
 export const navigation = [
@@ -52,6 +52,8 @@ export function getViewSources(view: ColumnID, followed: readonly string[]): Sou
   if (view === "hottest") return canonical(hottestPrioritySources)
   if (view === "updated") return canonical([...featuredSources, "wallstreetcn-hot"])
   if (view === "realtime") return canonical([...quickSources, "ithome", "zaobao"])
+  if (view === "finance") return canonical(["mofcom", "policy", ...hottestPrioritySources])
+  if (view === "china") return canonical(["nowcoder", "chongbuluo-latest", "chongbuluo-hot", "freebuf", "qqvideo-tv-hotsearch"])
   const related = Object.entries(sources).filter(([, source]) => source.column === view && !source.redirect).map(([id]) => id)
   const priority = [...featuredSources, ...quickSources, "wallstreetcn-hot"].filter(id => related.includes(id))
   return canonical([...priority, ...related]).slice(0, 8)

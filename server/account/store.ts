@@ -52,7 +52,7 @@ interface D1Instance {
 
 function preferences(row: PreferenceRow | null): PreferencesSnapshot | null {
   if (!row) return null
-  return { preferences: { focus: JSON.parse(row.focus), theme: row.theme, column: row.column_id, ...(row.layout ? { layout: validatePreferencesPatch({ layout: JSON.parse(row.layout) }).layout } : {}) }, version: row.version }
+  return { preferences: validatePreferencesPatch({ focus: JSON.parse(row.focus), theme: row.theme, column: row.column_id, ...(row.layout ? { layout: JSON.parse(row.layout) } : {}) }) as AccountPreferences, version: row.version }
 }
 
 /** 服务层负责从会话识别 accountId；SQL 帮助方法仅供可信服务端代码调用。 */

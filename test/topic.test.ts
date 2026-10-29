@@ -6,38 +6,38 @@ import type { SourceResponse } from "../shared/types"
 
 const topic: Topic = { id: "topic-one", name: "跨境电商", include: ["Temu", "跨境"], exclude: ["培训"], scope: "all", platforms: [], period: "7d", sort: "latest" }
 const now = Date.parse("2026-10-21T08:00:00Z")
-const entry = (title: string, pubDate?: number): FeedEntry => ({ key: title, sourceId: "baidu", item: { id: title, title, url: `https://example.com/${encodeURIComponent(title)}`, pubDate }, updatedTime: now, cached: false })
+const entry = (title: string, pubDate?: number): FeedEntry => ({ key: title, sourceId: "nowcoder", item: { id: title, title, url: `https://example.com/${encodeURIComponent(title)}`, pubDate }, updatedTime: now, cached: false })
 describe("个性化主题", () => {
   it("顶部平台只保留符合当前主题的内容，顺序和保存的选择不变", () => {
-    const selected: Topic = { ...topic, scope: "selected", platforms: ["weibo", "baidu", "ithome"] }
+    const selected: Topic = { ...topic, scope: "selected", platforms: ["chongbuluo-latest", "nowcoder", "ithome"] }
     const responses: SourceResponse[] = [
-      { id: "weibo", status: "success", updatedTime: now, items: [entry("跨境新规", now).item] },
-      { id: "baidu", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
+      { id: "chongbuluo-latest", status: "success", updatedTime: now, items: [entry("跨境新规", now).item] },
+      { id: "nowcoder", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
       { id: "ithome", status: "success", updatedTime: now, items: [entry("其他新闻", now).item] },
     ]
-    expect(topicPlatformsWithContent(responses, selected, "", now)).toEqual(["weibo", "baidu"])
-    expect(selected.platforms).toEqual(["weibo", "baidu", "ithome"])
+    expect(topicPlatformsWithContent(responses, selected, "", now)).toEqual(["chongbuluo-latest", "nowcoder"])
+    expect(selected.platforms).toEqual(["chongbuluo-latest", "nowcoder", "ithome"])
     expect(topicPlatformsWithContent([], selected, "", now)).toEqual([])
   })
   it("已排除和超出时间范围的内容不能保留空平台，未知日期仍算内容", () => {
     const responses: SourceResponse[] = [
-      { id: "weibo", status: "success", updatedTime: now, items: [entry("跨境培训", now).item] },
+      { id: "chongbuluo-latest", status: "success", updatedTime: now, items: [entry("跨境培训", now).item] },
       { id: "ithome", status: "success", updatedTime: now, items: [entry("跨境旧闻", now - 8 * 86400000).item] },
-      { id: "baidu", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
+      { id: "nowcoder", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
     ]
-    expect(topicPlatformsWithContent(responses, topic, "", now)).toEqual(["baidu"])
+    expect(topicPlatformsWithContent(responses, topic, "", now)).toEqual(["nowcoder"])
   })
   it("共享原文不导致另一个有内容的平台被全部平台去重隐藏", () => {
     const item = entry("跨境消息", now).item
-    const responses: SourceResponse[] = ["weibo", "baidu"].map(id => ({ id: id as "weibo" | "baidu", status: "success", updatedTime: now, items: [item] }))
-    expect(topicPlatformsWithContent(responses, topic, "", now).sort()).toEqual(["baidu", "weibo"])
+    const responses: SourceResponse[] = ["chongbuluo-latest", "nowcoder"].map(id => ({ id: id as "chongbuluo-latest" | "nowcoder", status: "success", updatedTime: now, items: [item] }))
+    expect(topicPlatformsWithContent(responses, topic, "", now).sort()).toEqual(["chongbuluo-latest", "nowcoder"])
   })
   it("顶部搜索框筛选后，只显示仍有匹配内容的平台", () => {
     const responses: SourceResponse[] = [
-      { id: "weibo", status: "success", updatedTime: now, items: [entry("跨境新规", now).item] },
-      { id: "baidu", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
+      { id: "chongbuluo-latest", status: "success", updatedTime: now, items: [entry("跨境新规", now).item] },
+      { id: "nowcoder", status: "success", updatedTime: now, items: [entry("跨境百科").item] },
     ]
-    expect(topicPlatformsWithContent(responses, topic, "百科", now)).toEqual(["baidu"])
+    expect(topicPlatformsWithContent(responses, topic, "百科", now)).toEqual(["nowcoder"])
     expect(topicPlatformsWithContent(responses, topic, "不存在的内容", now)).toEqual([])
   })
   it("同一原文被多平台收录时，各平台筛选均可看到；全部平台只显示一次", () => {
@@ -67,7 +67,7 @@ describe("个性化主题", () => {
     expect(readTopics(adapter).topics[0].include).toEqual(["TEMU", "跨境"])
     expect(storage.get("jingman-guest-preferences")).toBe("原设置")
   })
-  it.each([{ ...topic, include: [] }, { ...topic, name: " " }, { ...topic, include: ["x".repeat(41)] }, { ...topic, scope: "selected", platforms: [] }, { ...topic, period: "bad" }, { ...topic, extra: "bad" }])("无效设置拒绝，不静默截断", (t) => {
+  it.each([{ ...topic, include: [] }, { ...topic, name: " " }, { ...topic, include: ["x".repeat(41)] }, { ...topic, period: "bad" }, { ...topic, extra: "bad" }])("无效设置拒绝，不静默截断", (t) => {
     expect(() => validateTopicSettings({ version: 1, topics: [t] })).toThrow()
   })
   it("重复名称、重复ID和第13个主题拒绝", () => {
@@ -77,7 +77,7 @@ describe("个性化主题", () => {
   it("全平台注册表包含全部子来源，不受原栏目24个上限影响", () => {
     expect(topicSources(topic).length).toBeGreaterThan(24)
     expect(new Set(topicPlatforms.map(p => p.name)).size).toBe(topicPlatforms.length)
-    expect(topicSources({ ...topic, scope: "selected", platforms: ["bilibili-hot-search"] })).toContain("bilibili-hot-search")
+    expect(topicSources({ ...topic, scope: "selected", platforms: ["wallstreetcn-hot"] })).toContain("wallstreetcn-hot")
   })
   it("内容任一包含词匹配，排除优先；未知时间分开且旧时间不冒充近期", () => {
     const result = filterTopicEntries([entry("TEMU新政", now - 100), entry("跨境培训", now), entry("跨境旧闻", now - 8 * 86400000), entry("跨境消息"), entry("其他")], topic, now)
@@ -85,8 +85,8 @@ describe("个性化主题", () => {
     expect(result.unknown.map(x => x.item.title)).toEqual(["跨境消息"])
   })
   it("站外搜索词正确编码且只返回固定平台地址", () => {
-    expect(platformSearchLink("weibo", "跨境 & AI")).toBe(`https://s.weibo.com/weibo?q=${encodeURIComponent("跨境 & AI")}`)
-    expect(platformSearchLink("zhihu", "跨境")).toContain("www.zhihu.com/search?")
+    expect(platformSearchLink("amz123", "跨境 & AI")).toBe(`https://www.amz123.com/search?keyword=${encodeURIComponent("跨境 & AI")}`)
+    expect(platformSearchLink("github-trending-today", "跨境")).toContain("github.com/search?")
   })
   it("坏JSON读取为独立空设置，不修改原值；写入失败抛错让界面提示", () => {
     expect(readTopics({ getItem: () => "bad" }).topics).toEqual([])

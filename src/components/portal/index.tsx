@@ -325,11 +325,11 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                                 void refreshSource(id)
                               }}
                               className={`source-status ${state?.isError ? "source-error" : state?.isPending ? "source-loading" : "source-ready"}`}
-                              title={state?.isError ? "暂时无法更新，点击重试" : state?.data?.status === "cache" ? "正在显示缓存内容" : "来源更新状态"}
+                              title={state?.isError ? "暂时无法更新，点击重试" : state?.data?.stale ? "来源暂时无法更新，显示此前保存的资讯" : state?.data?.status === "cache" ? "正在显示缓存内容" : "来源更新状态"}
                             >
                               <span />
                               {sources[id].name}
-                              <span className="status-description">{state?.isError ? "暂不可用 ↻" : state?.isPending ? "连接中" : state?.data?.status === "cache" ? "缓存" : ""}</span>
+                              <span className="status-description">{state?.isError ? "暂不可用 ↻" : state?.isPending ? "连接中" : state?.data?.stale ? "更新失败 · 旧缓存" : state?.data?.status === "cache" ? "缓存" : ""}</span>
                             </button>
                           )
                         })}

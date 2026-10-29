@@ -42,7 +42,6 @@ export function validateWebSearch(value: unknown): WebSearchRequest {
 export function platformWebDomains(id: SourceID): string[] {
   const source = sources[id]
   if (!source?.home) return []
-  if (source.name === "微博") return ["weibo.com", "weibo.cn"]
   try {
     const url = new URL(source.home)
     return /^https?:$/.test(url.protocol) ? [url.hostname.replace(/^www\./, "")] : []

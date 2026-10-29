@@ -30,7 +30,7 @@ let now: number
 let clients: AccountClientController[]
 let calls: { path: string, status: number }[]
 let cleanups: (() => void)[]
-const reading = (id: string) => ({ requestId: `reading-${id}`, historyVersion: 0, sourceId: "baidu" as const, title: `${id} private`, url: `https://example.com/${id}` })
+const reading = (id: string) => ({ requestId: `reading-${id}`, historyVersion: 0, sourceId: "nowcoder" as const, title: `${id} private`, url: `https://example.com/${id}` })
 const bindInput = { phone: "13900139000", turnstileToken: "valid", purpose: "bind" }
 
 beforeEach(async () => {
@@ -176,13 +176,13 @@ describe("same-origin shared Cookie with real H3 SQLite and client transport", (
     const oldTab = await client()
     const otherTab = await client()
     expect(otherTab.getSnapshot().user?.account.id).toBe("A")
-    if (version) await store.updatePreferences("B", 0, { focus: ["weibo"] })
+    if (version) await store.updatePreferences("B", 0, { focus: ["chongbuluo-hot"] })
     cookie = cookies.B
-    await oldTab.updatePreferences({ theme: "light", focus: ["baidu"] })
+    await oldTab.updatePreferences({ theme: "light", focus: ["nowcoder"] })
     await oldTab.retry()
     expect(oldTab.getSnapshot().user?.account.id).toBe("B")
     expect(oldTab.getSnapshot().history.entries.map(e => e.title)).toEqual(["B private"])
-    expect((await store.getPreferences("B"))?.preferences).toEqual({ focus: version ? ["weibo"] : [], theme: "auto", column: "hottest" })
+    expect((await store.getPreferences("B"))?.preferences).toEqual({ focus: version ? ["chongbuluo-hot"] : [], theme: "auto", column: "hottest" })
     expect(calls.filter(c => c.path === "/preferences" && c.status === 412)).toHaveLength(1)
   })
   it.each(["read", "write", "delete", "logout", "phone-send", "phone-verify", "wechat-start"])("reconfirms and discards stale display after %s even with notification absent", async (action) => {
@@ -210,8 +210,8 @@ describe("same-origin shared Cookie with real H3 SQLite and client transport", (
     })))(new Request(origin))
     const second = await client(independent.headers.get("set-cookie")!.split(";")[0])
     await first.updatePreferences({ theme: "dark" })
-    await second.updatePreferences({ focus: ["baidu"] })
-    expect((await store.getPreferences("A"))?.preferences).toEqual({ theme: "dark", focus: ["baidu"], column: "hottest" })
+    await second.updatePreferences({ focus: ["nowcoder"] })
+    expect((await store.getPreferences("A"))?.preferences).toEqual({ theme: "dark", focus: ["nowcoder"], column: "hottest" })
     const response = await raw("/phone/send", "POST", bindInput)
     expect(response.status).toBe(200)
     const browserCookie = response.headers.get("set-cookie")!.split(";")[0]

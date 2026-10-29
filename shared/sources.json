@@ -117,23 +117,6 @@
     "interval": 600000,
     "title": "最新分享"
   },
-  "zhihu": {
-    "name": "知乎",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.zhihu.com",
-    "color": "blue",
-    "interval": 600000
-  },
-  "weibo": {
-    "title": "实时热搜",
-    "name": "微博",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://weibo.com",
-    "color": "red",
-    "interval": 120000
-  },
   "zaobao": {
     "name": "联合早报",
     "type": "realtime",
@@ -205,14 +188,6 @@
     "interval": 1800000,
     "title": "最热"
   },
-  "douyin": {
-    "name": "抖音",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.douyin.com",
-    "color": "gray",
-    "interval": 600000
-  },
   "hupu": {
     "title": "主干道热帖",
     "name": "虎扑",
@@ -239,23 +214,6 @@
     "color": "blue",
     "interval": 300000
   },
-  "tieba": {
-    "title": "热议",
-    "name": "百度贴吧",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://tieba.baidu.com",
-    "color": "blue",
-    "interval": 600000
-  },
-  "toutiao": {
-    "name": "今日头条",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.toutiao.com",
-    "color": "red",
-    "interval": 600000
-  },
   "ithome": {
     "name": "IT之家",
     "type": "realtime",
@@ -263,15 +221,6 @@
     "home": "https://www.ithome.com",
     "color": "red",
     "interval": 600000
-  },
-  "thepaper": {
-    "title": "热榜",
-    "name": "澎湃新闻",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.thepaper.cn",
-    "color": "gray",
-    "interval": 1800000
   },
   "sputniknewscn": {
     "name": "卫星通讯社",
@@ -439,25 +388,6 @@
     "interval": 600000,
     "title": "Today"
   },
-  "bilibili": {
-    "redirect": "bilibili-hot-search",
-    "name": "哔哩哔哩",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.bilibili.com",
-    "color": "blue",
-    "interval": 600000,
-    "title": "热搜"
-  },
-  "bilibili-hot-search": {
-    "name": "哔哩哔哩",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.bilibili.com",
-    "color": "blue",
-    "interval": 600000,
-    "title": "热搜"
-  },
   "kaopu": {
     "name": "靠谱新闻",
     "desc": "不一定靠谱，多看多思考",
@@ -471,14 +401,6 @@
     "type": "realtime",
     "column": "finance",
     "home": "https://www.jin10.com",
-    "color": "blue",
-    "interval": 600000
-  },
-  "baidu": {
-    "name": "百度热搜",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.baidu.com",
     "color": "blue",
     "interval": 600000
   },
@@ -504,15 +426,6 @@
     "column": "tech",
     "home": "https://juejin.cn",
     "color": "blue",
-    "interval": 600000
-  },
-  "ifeng": {
-    "title": "热点资讯",
-    "name": "凤凰网",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.ifeng.com",
-    "color": "red",
     "interval": 600000
   },
   "chongbuluo": {
@@ -541,15 +454,6 @@
     "interval": 1800000,
     "title": "最热"
   },
-  "douban": {
-    "title": "热门电影",
-    "name": "豆瓣",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.douban.com",
-    "color": "green",
-    "interval": 600000
-  },
   "steam": {
     "title": "在线人数",
     "name": "Steam",
@@ -558,25 +462,6 @@
     "home": "https://store.steampowered.com",
     "color": "blue",
     "interval": 600000
-  },
-  "tencent": {
-    "redirect": "tencent-hot",
-    "name": "腾讯新闻",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://news.qq.com/tag/aEWqxLtdgmQ=",
-    "color": "blue",
-    "interval": 1800000,
-    "title": "综合早报"
-  },
-  "tencent-hot": {
-    "name": "腾讯新闻",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://news.qq.com/tag/aEWqxLtdgmQ=",
-    "color": "blue",
-    "interval": 1800000,
-    "title": "综合早报"
   },
   "freebuf": {
     "title": "网络安全",
@@ -605,24 +490,5 @@
     "color": "blue",
     "interval": 1800000,
     "title": "热搜榜"
-  },
-  "iqiyi": {
-    "redirect": "iqiyi-hot-ranklist",
-    "name": "爱奇艺",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.iqiyi.com",
-    "color": "green",
-    "interval": 1800000,
-    "title": "热播榜"
-  },
-  "iqiyi-hot-ranklist": {
-    "name": "爱奇艺",
-    "type": "hottest",
-    "column": "china",
-    "home": "https://www.iqiyi.com",
-    "color": "green",
-    "interval": 1800000,
-    "title": "热播榜"
   }
 }

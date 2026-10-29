@@ -21,7 +21,7 @@ import { TTL } from "../shared/consts"
 import { logger } from "../server/utils/logger"
 
 // Only the external news provider is replaced; cache and account SQL remain real.
-vi.mock("../server/getters", () => ({ getters: { baidu: async () => [{ id: "fresh", title: "新资讯", url: "https://news.example/fresh" }] } }))
+vi.mock("../server/getters", () => ({ getters: { nowcoder: async () => [{ id: "fresh", title: "新资讯", url: "https://news.example/fresh" }] } }))
 
 const origin = "https://news.example"
 const env = {
@@ -207,7 +207,7 @@ describe("same-origin and old auth boundaries", () => {
       vi.stubEnv("G_CLIENT_ID", "")
       vi.stubEnv("G_CLIENT_SECRET", "")
       const app = createApp().use(auth).use(defineEventHandler(event => ({ guestRefreshAllowed: event.context.disabledLogin || !!event.context.user })))
-      const response = await toWebHandler(app)(new Request(`${origin}/api/s?id=baidu&latest=true`))
+      const response = await toWebHandler(app)(new Request(`${origin}/api/s?id=nowcoder&latest=true`))
       expect(response.status).toBe(200)
       expect(await response.json()).toEqual({ guestRefreshAllowed: true })
     }
@@ -225,16 +225,16 @@ describe("same-origin and old auth boundaries", () => {
       vi.stubEnv("ACCOUNT_ENABLED", enabled)
       vi.stubEnv("G_CLIENT_ID", "")
       vi.stubEnv("G_CLIENT_SECRET", "")
-      const updated = Date.now() - sources.baidu.interval - 1000
-      await db.prepare("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)").run("baidu", updated, JSON.stringify(stale))
+      const updated = Date.now() - sources.nowcoder.interval - 1000
+      await db.prepare("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)").run("nowcoder", updated, JSON.stringify(stale))
       const handler = toWebHandler(createApp().use(auth).use(news))
-      const cached = await handler(new Request(`${origin}/api/s?id=baidu`))
+      const cached = await handler(new Request(`${origin}/api/s?id=nowcoder`))
       expect(cached.status).toBe(200)
       expect(await cached.json()).toMatchObject({ status: "cache", items: stale })
-      const fresh = await handler(new Request(`${origin}/api/s?id=baidu&latest=true`))
+      const fresh = await handler(new Request(`${origin}/api/s?id=nowcoder&latest=true`))
       expect(fresh.status).toBe(200)
       expect(await fresh.json()).toMatchObject({ status: "success", items: [{ id: "fresh", title: "新资讯" }] })
-      expect(await db.prepare("SELECT data FROM cache WHERE id = ?").get("baidu")).toEqual({ data: JSON.stringify([{ id: "fresh", title: "新资讯", url: "https://news.example/fresh" }]) })
+      expect(await db.prepare("SELECT data FROM cache WHERE id = ?").get("nowcoder")).toEqual({ data: JSON.stringify([{ id: "fresh", title: "新资讯", url: "https://news.example/fresh" }]) })
     }
   })
 

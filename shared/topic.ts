@@ -2,6 +2,7 @@ import type { SourceID, SourceResponse } from "./types"
 import type { FeedEntry } from "./portal"
 import { articleDateLabel, articleSummary, mergeNews, timeLabel } from "./portal"
 import { sources } from "./sources"
+import { withoutRetiredSources } from "./retired-sources"
 
 export interface Topic {
   id: string
@@ -42,7 +43,8 @@ export function validateTopicSettings(value: unknown): TopicSettings {
     if (typeof t.id !== "string" || !/^topic-[\w-]{1,60}$/.test(t.id)) throw new Error("无效的主题标识")
     if (typeof t.name !== "string" || !t.name.trim() || t.name.trim().length > 24 || [...t.name].some(c => c.charCodeAt(0) < 32)) throw new Error("主题名称请输入1至24字")
     if (t.scope !== "all" && t.scope !== "selected") throw new Error("请选择平台范围")
-    if (!Array.isArray(t.platforms) || new Set(t.platforms).size !== t.platforms.length || t.platforms.some(id => !topicPlatforms.some(p => p.id === id)) || (t.scope === "selected" && !t.platforms.length)) throw new Error("请至少选择一个有效平台")
+    t.platforms = withoutRetiredSources(t.platforms)
+    if (!Array.isArray(t.platforms) || new Set(t.platforms).size !== t.platforms.length || t.platforms.some(id => !topicPlatforms.some(p => p.id === id))) throw new Error("请选择有效平台")
     if (!["24h", "7d", "30d", "all"].includes(t.period as string) || !["relevance", "latest"].includes(t.sort as string)) throw new Error("时间或排序设置不正确")
     return { id: t.id, name: t.name.trim(), include: terms(t.include, true), exclude: terms(t.exclude, false), scope: t.scope, platforms: [...t.platforms] as SourceID[], period: t.period as Topic["period"], sort: t.sort as Topic["sort"] }
   })
@@ -128,11 +130,6 @@ export function topicPlatformsWithContent(responses: readonly SourceResponse[], 
 export function platformSearchLink(id: SourceID, keyword: string): string | undefined {
   const word = encodeURIComponent(keyword)
   const name = sources[id].name
-  if (name === "微博") return `https://s.weibo.com/weibo?q=${word}`
-  if (name === "知乎") return `https://www.zhihu.com/search?type=content&q=${word}`
-  if (name === "哔哩哔哩") return `https://search.bilibili.com/all?keyword=${word}`
-  if (name === "百度热搜") return `https://www.baidu.com/s?wd=${word}`
-  if (name === "百度贴吧") return `https://tieba.baidu.com/f/search/res?ie=utf-8&qw=${word}`
   if (name === "AMZ123") return `https://www.amz123.com/search?keyword=${word}`
   if (name === "华尔街见闻") return `https://wallstreetcn.com/search?q=${word}`
   if (name === "Github") return `https://github.com/search?type=repositories&q=${word}`

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { validatePreferencesPatch, validateReadingInput } from "../shared/account"
 
-const validReading = { requestId: "request-0001", historyVersion: 0, sourceId: "baidu", title: "新闻", url: "https://example.com/news" }
+const validReading = { requestId: "request-0001", historyVersion: 0, sourceId: "nowcoder", title: "新闻", url: "https://example.com/news" }
 
 describe("account input boundaries", () => {
   it("accepts explicit preference patches without adding default fields", () => {
     expect(validatePreferencesPatch({ theme: "auto" })).toEqual({ theme: "auto" })
-    expect(validatePreferencesPatch({ focus: ["baidu", "weibo"], column: "focus" })).toEqual({ focus: ["baidu", "weibo"], column: "focus" })
+    expect(validatePreferencesPatch({ focus: ["nowcoder", "chongbuluo-hot"], column: "focus" })).toEqual({ focus: ["nowcoder", "chongbuluo-hot"], column: "focus" })
   })
 
-  it.each([null, [], "dark", { userId: "other" }, { theme: "black" }, { theme: null }, { focus: ["missing"] }, { focus: ["__proto__"] }, { focus: ["baidu", "baidu"] }, { focus: Array.from({ length: 501 }, () => "baidu") }, { column: "missing" }, { column: "constructor" }])("rejects malformed or oversized preferences: %j", (input) => {
+  it.each([null, [], "dark", { userId: "other" }, { theme: "black" }, { theme: null }, { focus: ["missing"] }, { focus: ["__proto__"] }, { focus: ["nowcoder", "nowcoder"] }, { focus: Array.from({ length: 501 }, () => "nowcoder") }, { column: "missing" }, { column: "constructor" }])("rejects malformed or oversized preferences: %j", (input) => {
     expect(() => validatePreferencesPatch(input)).toThrow()
   })
 

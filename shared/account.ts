@@ -3,6 +3,7 @@ import { columns } from "./metadata"
 import { sources } from "./sources"
 import type { PortalLayout } from "./portal-layout"
 import { validateLayout } from "./portal-layout"
+import { withoutRetiredSources } from "./retired-sources"
 
 export interface AccountPreferences {
   focus: SourceID[]
@@ -45,6 +46,7 @@ export function validatePreferencesPatch(value: unknown): Partial<AccountPrefere
   const result: Partial<AccountPreferences> = {}
   if ("layout" in input) result.layout = validateLayout(input.layout)
   if ("focus" in input) {
+    input.focus = withoutRetiredSources(input.focus)
     if (!Array.isArray(input.focus) || input.focus.length > 500 || !input.focus.every(source)
       || new Set(input.focus).size !== input.focus.length) {
       throw new Error("无效的关注来源")

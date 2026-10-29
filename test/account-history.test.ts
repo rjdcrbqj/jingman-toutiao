@@ -45,7 +45,7 @@ beforeEach(async () => {
 afterEach(async () => db.dispose())
 
 function reading(index = 0, historyVersion = 0, url = `https://article.example/${index}`) {
-  return { requestId: `request-${String(index).padStart(4, "0")}`, historyVersion, url, title: `新闻${index}`, sourceId: "baidu" }
+  return { requestId: `request-${String(index).padStart(4, "0")}`, historyVersion, url, title: `新闻${index}`, sourceId: "nowcoder" }
 }
 function request(account = "a", method = "GET", body?: unknown, headers: Record<string, string> = {}, suffix = "") {
   return handler(new Request(`${origin}/api/account/history${suffix}`, {
@@ -62,7 +62,7 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
   it("isolates A/B reads, writes, and deletes even with equal request IDs and URLs", async () => {
     const a = await request("a", "POST", reading())
     expect(a.status).toBe(200)
-    expect(await a.json()).toEqual({ historyVersion: 0, entries: [{ requestId: "request-0000", url: "https://article.example/0", title: "新闻0", sourceId: "baidu", viewedAt: now }] })
+    expect(await a.json()).toEqual({ historyVersion: 0, entries: [{ requestId: "request-0000", url: "https://article.example/0", title: "新闻0", sourceId: "nowcoder", viewedAt: now }] })
     expect(await (await request("b")).json()).toEqual({ historyVersion: 0, entries: [] })
     expect((await request("b", "POST", { ...reading(), title: "B的新闻" })).status).toBe(200)
     expect(await (await deleteHistory()).json()).toEqual({ historyVersion: 1 })
@@ -90,7 +90,7 @@ describe("history HTTP boundary with real sessions and SQLite", () => {
     now += 100
     const retry = await request("a", "POST", reading())
     expect(retry.status).toBe(200)
-    expect(await retry.json()).toEqual({ historyVersion: 0, entries: [{ requestId: "request-0001", url: "https://article.example/0", title: "新闻1", sourceId: "baidu", viewedAt: now - 100 }] })
+    expect(await retry.json()).toEqual({ historyVersion: 0, entries: [{ requestId: "request-0001", url: "https://article.example/0", title: "新闻1", sourceId: "nowcoder", viewedAt: now - 100 }] })
   })
 
   it("caps HTTP-created history at 200 and retains retry protection after trimming", async () => {

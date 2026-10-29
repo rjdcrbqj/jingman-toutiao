@@ -113,22 +113,6 @@ export const originSources = {
       },
     },
   },
-  "zhihu": {
-    name: "知乎",
-    type: "hottest",
-    column: "china",
-    color: "blue",
-    home: "https://www.zhihu.com",
-  },
-  "weibo": {
-    name: "微博",
-    title: "实时热搜",
-    type: "hottest",
-    column: "china",
-    color: "red",
-    interval: Time.Realtime,
-    home: "https://weibo.com",
-  },
   "zaobao": {
     name: "联合早报",
     interval: Time.Common,
@@ -197,13 +181,6 @@ export const originSources = {
       },
     },
   },
-  "douyin": {
-    name: "抖音",
-    type: "hottest",
-    column: "china",
-    color: "gray",
-    home: "https://www.douyin.com",
-  },
   "hupu": {
     name: "虎扑",
     home: "https://hupu.com",
@@ -228,36 +205,12 @@ export const originSources = {
     interval: Time.Fast,
     home: "https://aihot.news/all",
   },
-  "tieba": {
-    name: "百度贴吧",
-    title: "热议",
-    column: "china",
-    type: "hottest",
-    color: "blue",
-    home: "https://tieba.baidu.com",
-  },
-  "toutiao": {
-    name: "今日头条",
-    type: "hottest",
-    column: "china",
-    color: "red",
-    home: "https://www.toutiao.com",
-  },
   "ithome": {
     name: "IT之家",
     color: "red",
     column: "tech",
     type: "realtime",
     home: "https://www.ithome.com",
-  },
-  "thepaper": {
-    name: "澎湃新闻",
-    interval: Time.Common,
-    type: "hottest",
-    column: "china",
-    title: "热榜",
-    color: "gray",
-    home: "https://www.thepaper.cn",
   },
   "sputniknewscn": {
     name: "卫星通讯社",
@@ -383,31 +336,6 @@ export const originSources = {
       },
     },
   },
-  "bilibili": {
-    name: "哔哩哔哩",
-    color: "blue",
-    home: "https://www.bilibili.com",
-    sub: {
-      "hot-search": {
-        title: "热搜",
-        column: "china",
-        type: "hottest",
-      },
-      "hot-video": {
-        title: "热门视频",
-        disable: "cf",
-        column: "china",
-        type: "hottest",
-      },
-      "ranking": {
-        title: "排行榜",
-        column: "china",
-        disable: "cf",
-        type: "hottest",
-        interval: Time.Common,
-      },
-    },
-  },
   "kuaishou": {
     name: "快手",
     type: "hottest",
@@ -431,13 +359,6 @@ export const originSources = {
     color: "blue",
     type: "realtime",
     home: "https://www.jin10.com",
-  },
-  "baidu": {
-    name: "百度热搜",
-    column: "china",
-    color: "blue",
-    type: "hottest",
-    home: "https://www.baidu.com",
   },
   "linuxdo": {
     name: "LINUX DO",
@@ -494,14 +415,6 @@ export const originSources = {
     type: "hottest",
     home: "https://juejin.cn",
   },
-  "ifeng": {
-    name: "凤凰网",
-    column: "china",
-    color: "red",
-    type: "hottest",
-    title: "热点资讯",
-    home: "https://www.ifeng.com",
-  },
   "chongbuluo": {
     name: "虫部落",
     column: "china",
@@ -521,14 +434,6 @@ export const originSources = {
       },
     },
   },
-  "douban": {
-    name: "豆瓣",
-    column: "china",
-    title: "热门电影",
-    color: "green",
-    type: "hottest",
-    home: "https://www.douban.com",
-  },
   "steam": {
     name: "Steam",
     column: "world",
@@ -536,20 +441,6 @@ export const originSources = {
     color: "blue",
     type: "hottest",
     home: "https://store.steampowered.com",
-  },
-  "tencent": {
-    name: "腾讯新闻",
-    column: "china",
-    color: "blue",
-    home: "https://news.qq.com",
-    sub: {
-      hot: {
-        title: "综合早报",
-        type: "hottest",
-        interval: Time.Common,
-        home: "https://news.qq.com/tag/aEWqxLtdgmQ=",
-      },
-    },
   },
   "freebuf": {
     name: "Freebuf",
@@ -572,20 +463,6 @@ export const originSources = {
         interval: Time.Common,
         home: "https://v.qq.com/channel/tv",
 
-      },
-    },
-  },
-  "iqiyi": {
-    name: "爱奇艺",
-    column: "china",
-    color: "green",
-    home: "https://www.iqiyi.com",
-    sub: {
-      "hot-ranklist": {
-        title: "热播榜",
-        type: "hottest",
-        interval: Time.Common,
-        home: "https://www.iqiyi.com",
       },
     },
   },
