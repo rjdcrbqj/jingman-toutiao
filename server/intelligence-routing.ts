@@ -10,7 +10,7 @@ export const freeModels = [
   "nvidia/nemotron-3.5-super-vl:free",
 ] as const
 
-export async function generateWithFallback(key: string, messages: { role: string, content: string }[], candidates: IntelligenceSource[]) {
+export async function generateWithFallback(key: string, messages: { role: string, content: string }[], candidates: IntelligenceSource[], count = 6) {
   for (const model of freeModels) {
     let stage = "network"
     let status = 0
@@ -38,7 +38,7 @@ export async function generateWithFallback(key: string, messages: { role: string
       const content = data.choices?.[0]?.message?.content
       if (typeof content !== "string" || content.length > 16000) throw new Error("invalid content")
       stage = "source-validation"
-      const items = parseIntelligence(content, candidates)
+      const items = parseIntelligence(content, candidates, count)
       return { items, model }
     } catch (error) {
       if (error && typeof error === "object" && "statusCode" in error) throw error

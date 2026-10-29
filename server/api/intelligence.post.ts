@@ -2,8 +2,8 @@ import process from "node:process"
 import { createError, defineEventHandler, getHeader, readBody, setHeader } from "h3"
 import { hottestPrioritySources } from "@shared/portal"
 import { sources } from "@shared/sources"
-import { intelligencePrompt, validateProfile } from "@shared/intelligence"
-import type { IntelligenceSource } from "@shared/intelligence"
+import { intelligencePrompt, sortIntelligence, validateCount, validateProfile } from "@shared/intelligence"
+import type { IntelligenceItem, IntelligenceSource } from "@shared/intelligence"
 import { getCacheTable } from "../database/cache"
 import { generateWithFallback } from "../intelligence-routing"
 
@@ -19,10 +19,13 @@ export default defineEventHandler(async (event) => {
   const key = process.env.OPENROUTER_API_KEY
   if (!key || new TextEncoder().encode(key).length < 32) throw createError({ statusCode: 503, message: "情报助手尚未配置，请联系站长" })
   let profile
+  let count
   try {
-    profile = validateProfile(await readBody(event))
+    const body = await readBody(event)
+    profile = validateProfile(body)
+    count = validateCount(body.count)
   } catch {
-    throw createError({ statusCode: 400, message: "筛选设置不正确" })
+    throw createError({ statusCode: 400, message: "筛选设置或生成条数不正确，条数需为正整数" })
   }
   const cache = await getCacheTable()
   if (!cache) throw createError({ statusCode: 503, message: "资讯缓存不可用" })
@@ -43,6 +46,19 @@ export default defineEventHandler(async (event) => {
     }
   }
   if (!candidates.length) throw createError({ statusCode: 503, message: "近期资讯暂不可用，请稍后再试" })
-  const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt }, { role: "user", content: JSON.stringify({ profile, articles: candidates.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], candidates)
-  return { contentVersion: 2, generatedAt: now, ...result, sources: caches.map(c => c.id), notice: "基于已有资讯标题生成，未阅读全文；请核对原文和适用范围。" }
+  const items: IntelligenceItem[] = []
+  const models = new Set<string>()
+  let remaining = candidates
+  const target = Math.min(count, candidates.length)
+  // Small batches avoid truncation without imposing a user usage quota.
+  while (items.length < target && remaining.length) {
+    const batchCount = Math.min(6, target - items.length)
+    const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt.replaceAll("6条", `${batchCount}条`) }, { role: "user", content: JSON.stringify({ profile, count: batchCount, articles: remaining.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], remaining, batchCount)
+    models.add(result.model)
+    items.push(...result.items)
+    const used = new Set(items.map(item => item.id))
+    remaining = remaining.filter(item => !used.has(item.id))
+    if (result.items.length < batchCount) break
+  }
+  return { contentVersion: 2, generatedAt: now, requestedCount: count, items: sortIntelligence(items), model: [...models].join(", "), sources: caches.map(c => c.id), notice: "基于已有资讯标题生成，未阅读全文；请核对原文和适用范围。" }
 })

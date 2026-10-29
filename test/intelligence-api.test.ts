@@ -3,18 +3,37 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import handler from "../server/api/intelligence.post"
 
 vi.mock("../server/database/cache", () => ({
-  getCacheTable: () => Promise.resolve({ getEntire: () => Promise.resolve([{ id: "policy", updated: Date.now(), items: [{ title: "跨境政策发布", url: "https://www.gov.cn/example.html" }] }]) }),
+  getCacheTable: () => Promise.resolve({ getEntire: () => Promise.resolve([{ id: "policy", updated: Date.now(), items: Array.from({ length: 12 }, (_, i) => ({ title: `跨境政策发布${i}`, url: `https://www.gov.cn/example${i || ""}.html` })) }]) }),
 }))
 
 const profile = { platforms: ["亚马逊"], countries: ["美国"], products: "家居", topics: "政策" }
-function request(origin = "https://example.test") {
-  return toWebHandler(createApp().use(handler))(new Request("https://example.test/api/intelligence", { method: "POST", headers: { "content-type": "application/json", "origin": origin, "host": "example.test" }, body: JSON.stringify(profile) }))
+function request(origin = "https://example.test", count?: number) {
+  return toWebHandler(createApp().use(handler))(new Request("https://example.test/api/intelligence", { method: "POST", headers: { "content-type": "application/json", "origin": origin, "host": "example.test" }, body: JSON.stringify({ ...profile, count }) }))
 }
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
 describe("intelligence API", () => {
+  it("honors ten requested items across batches without duplicate sources", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-only-secret-at-least-thirty-two-characters")
+    const counts: number[] = []
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init: RequestInit) => {
+      const body = JSON.parse(init.body as string)
+      const input = JSON.parse(body.messages[1].content)
+      counts.push(input.count)
+      const items = input.articles.slice(0, input.count).map((item: { id: string }) => ({ id: item.id, summary: "标题描述政策变化", relevance: "若业务适用需核对日期", action: "核对原文适用范围", importance: "high" }))
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }] }))
+    }))
+    const response = await request(undefined, 10)
+    expect(response.status).toBe(200)
+    const result = await response.json()
+    expect(result.requestedCount).toBe(10)
+    expect(result.items).toHaveLength(10)
+    expect(new Set(result.items.map((item: { url: string }) => item.url)).size).toBe(10)
+    expect(counts).toEqual([6, 4])
+    expect((await request(undefined, 0)).status).toBe(400)
+  })
   it("rejects a length-truncated response even if its JSON is parseable", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-only-secret-at-least-thirty-two-characters")
     vi.stubGlobal("useDatabase", () => ({ prepare: () => ({ get: async () => ({ count: 1 }) }) }))

@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest"
-import { isSelectedTask, parseIntelligence, validateProfile } from "../shared/intelligence"
+import { isSelectedTask, parseIntelligence, sortIntelligence, validateCount, validateProfile } from "../shared/intelligence"
+
+it("validates an unrestricted positive count and sorts Shanghai days before importance", () => {
+  expect(validateCount(undefined)).toBe(6)
+  expect(validateCount(100)).toBe(100)
+  for (const count of [0, -1, 1.5, "3", null]) expect(() => validateCount(count)).toThrow()
+  const base = { title: "资讯", url: "https://example.com", source: "来源", summary: "要点", relevance: "影响", action: "核实" }
+  const rows = [
+    { ...base, id: "missing", date: "", importance: "high" as const },
+    { ...base, id: "older", date: "2026-10-27T12:00:00Z", importance: "high" as const },
+    { ...base, id: "low", date: "2026-10-28T14:00:00Z", importance: "low" as const },
+    { ...base, id: "high", date: "2026-10-27T17:00:00Z", importance: "high" as const },
+  ]
+  expect(sortIntelligence(rows).map(x => x.id)).toEqual(["high", "low", "older", "missing"])
+  expect(rows[0].id).toBe("missing")
+  const sources = Array.from({ length: 10 }, (_, i) => ({ ...base, id: String(i), date: "2026-10-28" }))
+  expect(parseIntelligence(JSON.stringify({ items: sources }), sources, 10)).toHaveLength(10)
+})
 
 describe("intelligence report validation", () => {
   it("rejects observed unsupported assertions and premature inventory advice", () => {
