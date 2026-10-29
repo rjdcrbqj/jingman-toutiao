@@ -329,7 +329,7 @@ export function Portal({ column, directory }: { column: ColumnID, directory?: "p
                             >
                               <span />
                               {sources[id].name}
-                              <span className="status-description">{state?.isError ? "暂不可用 ↻" : state?.isPending ? "连接中" : state?.data?.stale ? "更新失败 · 旧缓存" : state?.data?.status === "cache" ? "缓存" : ""}</span>
+                              <span className="status-description">{state?.isError ? state.data ? "更新失败 · 旧缓存" : "暂不可用 ↻" : state?.isPending ? "连接中" : state?.isFetching ? "后台更新中" : state?.data?.stale ? "更新失败 · 旧缓存" : state?.data?.status === "cache" ? "缓存" : ""}</span>
                             </button>
                           )
                         })}
