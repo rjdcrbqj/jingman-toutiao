@@ -73,7 +73,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     const subscriptions = topicFeedSources(ordered, false)
     // Load subscriptions first so a slow search cannot hold back their content.
     for (const id of subscriptions) jobs.push({ key: `source:${id}`, run: signal => getJSON(`/api/s?id=${encodeURIComponent(id)}`, signal) })
-    if (webEnabled) {
+    if (webEnabled && platformIds.length) {
       for (const keyword of keywords) {
         jobs.push({ key: `web:${keyword}`, run: signal => getWebJSON({ q: keyword, period: topic.period, sort: topic.sort, platforms: webTarget === "all" || !platformIds.includes(webTarget) ? platformIds : [webTarget] }, signal) })
       }
@@ -289,8 +289,8 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
         )}
         {!known.length && !unknown.length && (
           <div className="feed-empty">
-            <h3>{running ? "正在查找相关内容" : "暂未找到匹配内容"}</h3>
-            <p>{activePlatform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[activePlatform].name) && !webEnabled ? "该平台的站内搜索尚未接入，跨站搜索待开通；可打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
+            <h3>{!platformIds.length ? "当前主题尚未选择可用平台" : running ? "正在查找相关内容" : "暂未找到匹配内容"}</h3>
+            <p>{!platformIds.length ? "原先选择的来源可能已停用，请点击调整主题重新选择平台。关键词与其他设置已保留。" : activePlatform !== "all" && !Object.values(searchProviders).some(p => p.name === sources[activePlatform].name) && !webEnabled ? "该平台的站内搜索尚未接入，跨站搜索待开通；可打开站外搜索，或勾选上方现有资讯匹配。" : "可调整包含词、排除词、平台或时间范围；搜到的文章也可能因日期或排除词被过滤。搜索失败和没有匹配会分别显示在平台状态中。"}</p>
             <button type="button" className="primary-button" onClick={edit}>调整主题</button>
           </div>
         )}

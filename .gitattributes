@@ -1,2 +1,6 @@
 # Keep CRLF bytes in source ZIP archives as well as Git checkouts.
 *.cmd -text
+# Generated files are emitted with LF; keep protected builds byte-stable on Windows.
+server/glob.d.ts text eol=lf
+shared/pinyin.json text eol=lf
+shared/sources.json text eol=lf

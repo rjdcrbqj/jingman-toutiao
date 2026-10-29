@@ -1,10 +1,11 @@
 import { createApp, toWebHandler } from "h3"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import handler from "../server/api/s/index"
+import entire from "../server/api/s/entire.post"
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), fetch: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), getEntire: vi.fn(), set: vi.fn(), fetch: vi.fn() }))
 vi.mock("../server/getters", () => ({ getters: { amz123: mocks.fetch, weibo: mocks.fetch } }))
-vi.mock("../server/database/cache", () => ({ getCacheTable: async () => ({ get: mocks.get, set: mocks.set }) }))
+vi.mock("../server/database/cache", () => ({ getCacheTable: async () => ({ get: mocks.get, getEntire: mocks.getEntire, set: mocks.set }) }))
 const now = 1793240000000
 const items = [{ id: "one", title: "跨境资讯", url: "https://example.com/one" }]
 const request = (id = "amz123") => toWebHandler(createApp().use(handler))(new Request(`https://example.test/api/s?id=${id}`))
@@ -16,6 +17,12 @@ beforeEach(() => {
   mocks.fetch.mockResolvedValue(items)
 })
 afterEach(() => vi.restoreAllMocks())
+it("bulk cache keeps stored timestamps and drops retired IDs", async () => {
+  mocks.getEntire.mockResolvedValue([{ id: "amz123", updated: now - 1000, items }])
+  const response = await toWebHandler(createApp().use(entire))(new Request("https://example.test/api/s/entire", { method: "POST", body: JSON.stringify({ sources: ["weibo", "amz123"] }), headers: { "Content-Type": "application/json" } }))
+  expect(await response.json()).toEqual([{ id: "amz123", status: "cache", updatedTime: now - 1000, items }])
+  expect(mocks.getEntire).toHaveBeenCalledWith(["amz123"])
+})
 it("returns actual cache time inside the source interval without fetching upstream", async () => {
   mocks.get.mockResolvedValue({ updated: now - 1000, items })
   const response = await request()
