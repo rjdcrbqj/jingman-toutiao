@@ -99,7 +99,7 @@ export function Intelligence() {
         <h2>{view === "day" ? "今日情报" : "近七日日报待办"}</h2>
         <button className="customize-platforms" type="button" onClick={() => setEditing(!editing)}>业务设置</button>
       </div>
-      <p className="layout-hint">基于已接入资讯标题生成，模型可能出错；政策和行动建议请核对原文。业务设置会发送给 OpenRouter 生成日报，请勿填写敏感信息。</p>
+      <p className="layout-hint">基于已接入资讯标题及可获取的正文节选生成，模型可能出错；政策和行动建议请核对原文。业务设置会发送给 OpenRouter 生成日报，请勿填写敏感信息。</p>
       {editing && (
         <form onSubmit={(event) => {
           event.preventDefault()
@@ -174,7 +174,7 @@ export function Intelligence() {
       )}
       {error && <p role="alert" className="intelligence-error">{error}</p>}
       {busy && <p role="status">正在生成，免费模型可能需要一些时间…</p>}
-      {view === "day" && today && today.contentVersion !== 2 && <p className="layout-hint">这是旧版日报，点击“重新生成”可按新版要求更新内容。</p>}
+      {view === "day" && today && today.contentVersion !== 3 && <p className="layout-hint">这是旧版日报，点击“重新生成”可按新版要求更新内容。</p>}
       {view === "week" && <p className="layout-hint">仅显示近七天你主动加入的事项和已完成事项；浏览资讯不会自动创建任务。</p>}
       {view === "day" && today && (
         <p className="layout-hint">
@@ -218,6 +218,48 @@ export function Intelligence() {
             {item.source}
             {item.date ? ` · ${new Date(item.date).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" })}` : " · 原文日期待核实"}
           </small>
+          <p className="layout-hint">{item.evidence === "excerpt" ? "分析依据：正文节选（非全文核验）" : "分析依据：仅标题"}</p>
+          {item.category && (
+            <p>
+              <strong>业务分类：</strong>
+              {item.category}
+            </p>
+          )}
+          {item.score !== undefined && (
+            <p>
+              <strong>业务评分：</strong>
+              {item.score}
+              /10（模型评估） ·
+              {item.scoreReason}
+            </p>
+          )}
+          {item.scope && (
+            <p>
+              <strong>适用范围：</strong>
+              {item.scope}
+            </p>
+          )}
+          {item.effectiveDate && (
+            <p>
+              <strong>生效时间：</strong>
+              {item.effectiveDate}
+            </p>
+          )}
+          {!!item.relatedSources?.length && (
+            <p>
+              <strong>同一事件参考：</strong>
+              {item.relatedSources.map(source => (
+                <a key={source.id} href={source.url} target="_blank" rel="noopener noreferrer">
+                  {source.source}
+                  ：
+                  {source.title}
+                  {" "}
+                  ↗
+                  {" "}
+                </a>
+              ))}
+            </p>
+          )}
           <div className="intelligence-actions">
             <button type="button" className="customize-platforms" onClick={() => setTask(item.url, isSelectedTask(done[item.url]) ? "" : "todo")}>
               {isSelectedTask(done[item.url]) ? "移出待办" : "加入待办"}

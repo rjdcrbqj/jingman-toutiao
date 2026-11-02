@@ -4,6 +4,7 @@ import { hottestPrioritySources } from "@shared/portal"
 import { sources } from "@shared/sources"
 import { intelligencePrompt, sortIntelligence, validateCount, validateProfile } from "@shared/intelligence"
 import type { IntelligenceItem, IntelligenceSource } from "@shared/intelligence"
+import { enrichIntelligenceSource } from "../intelligence-content"
 import { getCacheTable } from "../database/cache"
 import { generateWithFallback } from "../intelligence-routing"
 
@@ -53,12 +54,28 @@ export default defineEventHandler(async (event) => {
   // Small batches avoid truncation without imposing a user usage quota.
   while (items.length < target && remaining.length) {
     const batchCount = Math.min(6, target - items.length)
-    const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt.replaceAll("6条", `${batchCount}条`) }, { role: "user", content: JSON.stringify({ profile, count: batchCount, articles: remaining.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], remaining, batchCount)
+    const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt.replaceAll("6条", `${batchCount}条`) }, { role: "user", content: JSON.stringify({ profile, alreadySelected: items.map(({ title, summary }) => ({ title, summary })), count: batchCount, articles: remaining.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], remaining, batchCount, true)
     models.add(result.model)
-    items.push(...result.items)
-    const used = new Set(items.map(item => item.id))
+    // Read only selected articles, six at a time; never send credentials upstream.
+    const enriched = await Promise.all(result.items.map(enrichIntelligenceSource))
+    if (enriched.some(item => item.evidence === "excerpt")) {
+      try {
+        const refined = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt.replaceAll("6条", `${batchCount}条`) }, { role: "user", content: JSON.stringify({ profile, count: batchCount, articles: enriched }) }], enriched, batchCount, true)
+        models.add(refined.model)
+        const originalById = new Map(result.items.map(item => [item.id, item]))
+        items.push(...refined.items.map((item) => {
+          const related = [...(item.relatedSources ?? []), ...(originalById.get(item.id)?.relatedSources ?? []), ...(item.relatedSources ?? []).flatMap(source => originalById.get(source.id)?.relatedSources ?? [])]
+          return { ...item, relatedSources: [...new Map(related.map(source => [source.id, source])).values()] }
+        }))
+      } catch {
+        items.push(...result.items)
+      }
+    } else {
+      items.push(...result.items)
+    }
+    const used = new Set([...items, ...result.items].flatMap(item => [item.id, ...(item.relatedSources ?? []).map(source => source.id)]))
     remaining = remaining.filter(item => !used.has(item.id))
     if (!result.items.length) break
   }
-  return { contentVersion: 2, generatedAt: now, requestedCount: count, items: sortIntelligence(items), model: [...models].join(", "), sources: caches.map(c => c.id), notice: "基于已有资讯标题生成，未阅读全文；请核对原文和适用范围。" }
+  return { contentVersion: 3, generatedAt: now, requestedCount: count, items: sortIntelligence(items), model: [...models].join(", "), sources: caches.map(c => c.id), notice: "已尝试读取入选资讯正文节选；逐条标明依据，评分与影响为模型判断，请核对原文。" }
 })

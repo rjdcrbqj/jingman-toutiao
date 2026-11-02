@@ -10,7 +10,7 @@ export const freeModels = [
   "nvidia/nemotron-3.5-super-vl:free",
 ] as const
 
-export async function generateWithFallback(key: string, messages: { role: string, content: string }[], candidates: IntelligenceSource[], count = 6) {
+export async function generateWithFallback(key: string, messages: { role: string, content: string }[], candidates: IntelligenceSource[], count = 6, requireDetails = false) {
   for (const model of freeModels) {
     let stage = "network"
     let status = 0
@@ -39,6 +39,7 @@ export async function generateWithFallback(key: string, messages: { role: string
       if (typeof content !== "string" || content.length > 16000) throw new Error("invalid content")
       stage = "source-validation"
       const items = parseIntelligence(content, candidates, count)
+      if (requireDetails && items.some(item => item.score === undefined || !["平台政策", "物流履约", "费用变化", "选品机会", "行业动态"].includes(item.category ?? "") || !item.scoreReason || !item.scope || !item.effectiveDate)) throw new Error("missing business details")
       return { items, model }
     } catch (error) {
       if (error && typeof error === "object" && "statusCode" in error) throw error

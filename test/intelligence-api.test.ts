@@ -6,6 +6,7 @@ vi.mock("../server/database/cache", () => ({
   getCacheTable: () => Promise.resolve({ getEntire: () => Promise.resolve([{ id: "policy", updated: Date.now(), items: Array.from({ length: 12 }, (_, i) => ({ title: `跨境政策发布${i}`, url: `https://www.gov.cn/example${i || ""}.html` })) }]) }),
 }))
 
+const details = { category: "平台政策", score: 8, scoreReason: "适用范围需核对", scope: "美国业务待核实", effectiveDate: "材料未说明" }
 const profile = { platforms: ["亚马逊"], countries: ["美国"], products: "家居", topics: "政策" }
 function request(origin = "https://example.test", count?: number) {
   return toWebHandler(createApp().use(handler))(new Request("https://example.test/api/intelligence", { method: "POST", headers: { "content-type": "application/json", "origin": origin, "host": "example.test" }, body: JSON.stringify({ ...profile, count }) }))
@@ -21,8 +22,9 @@ describe("intelligence API", () => {
     vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init: RequestInit) => {
       const body = JSON.parse(init.body as string)
       const input = JSON.parse(body.messages[1].content)
+      if (counts.length) expect(input.alreadySelected.length).toBeGreaterThan(0)
       counts.push(input.count)
-      const items = input.articles.slice(0, counts.length === 1 ? firstCount : input.count).map((item: { id: string }) => ({ id: item.id, summary: "标题描述政策变化", relevance: "若业务适用需核对日期", action: "核对原文适用范围", importance: "high" }))
+      const items = input.articles.slice(0, counts.length === 1 ? firstCount : input.count).map((item: { id: string }) => ({ ...details, id: item.id, summary: "标题描述政策变化", relevance: "若业务适用需核对日期", action: "核对原文适用范围", importance: "high" }))
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }] }))
     }))
     const response = await request(undefined, 10)
@@ -54,7 +56,7 @@ describe("intelligence API", () => {
       expect(body.model).toBe("google/gemma-4-31b-it:free")
       expect(JSON.stringify(body)).not.toContain("test-only-secret")
       if (!JSON.parse(body.messages[1].content).articles.some((item: { id: string }) => item.id === "1")) return new Response(JSON.stringify({ choices: [{ message: { content: "{\"items\":[]}" } }] }))
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items: [{ id: "1", summary: "有政策", relevance: "可能相关", action: "查看原文" }, { id: "invented", summary: "x", relevance: "x", action: "x" }] }) } }] }), { status: 200 })
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items: [{ ...details, id: "1", summary: "有政策", relevance: "可能相关", action: "查看原文" }, { id: "invented", summary: "x", relevance: "x", action: "x" }] }) } }] }), { status: 200 })
     })
     vi.stubGlobal("fetch", mockFetch)
     const response = await request()
