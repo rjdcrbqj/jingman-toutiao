@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TransportRouteImport } from './routes/transport'
+import { Route as ToolsRouteImport } from './routes/tools'
 import { Route as SupplySitesRouteImport } from './routes/supply-sites'
 import { Route as StoreGuidesRouteImport } from './routes/store-guides'
 import { Route as SelectionRouteImport } from './routes/selection'
@@ -21,6 +22,11 @@ import { Route as CColumnRouteImport } from './routes/c.$column'
 const TransportRoute = TransportRouteImport.update({
   id: '/transport',
   path: '/transport',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsRoute = ToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupplySitesRoute = SupplySitesRouteImport.update({
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/selection': typeof SelectionRoute
   '/store-guides': typeof StoreGuidesRoute
   '/supply-sites': typeof SupplySitesRoute
+  '/tools': typeof ToolsRoute
   '/transport': typeof TransportRoute
   '/c/$column': typeof CColumnRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/selection': typeof SelectionRoute
   '/store-guides': typeof StoreGuidesRoute
   '/supply-sites': typeof SupplySitesRoute
+  '/tools': typeof ToolsRoute
   '/transport': typeof TransportRoute
   '/c/$column': typeof CColumnRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/selection': typeof SelectionRoute
   '/store-guides': typeof StoreGuidesRoute
   '/supply-sites': typeof SupplySitesRoute
+  '/tools': typeof ToolsRoute
   '/transport': typeof TransportRoute
   '/c/$column': typeof CColumnRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/selection'
     | '/store-guides'
     | '/supply-sites'
+    | '/tools'
     | '/transport'
     | '/c/$column'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/selection'
     | '/store-guides'
     | '/supply-sites'
+    | '/tools'
     | '/transport'
     | '/c/$column'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/selection'
     | '/store-guides'
     | '/supply-sites'
+    | '/tools'
     | '/transport'
     | '/c/$column'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   SelectionRoute: typeof SelectionRoute
   StoreGuidesRoute: typeof StoreGuidesRoute
   SupplySitesRoute: typeof SupplySitesRoute
+  ToolsRoute: typeof ToolsRoute
   TransportRoute: typeof TransportRoute
   CColumnRoute: typeof CColumnRoute
 }
@@ -141,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/transport'
       fullPath: '/transport'
       preLoaderRoute: typeof TransportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools': {
+      id: '/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof ToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/supply-sites': {
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   SelectionRoute: SelectionRoute,
   StoreGuidesRoute: StoreGuidesRoute,
   SupplySitesRoute: SupplySitesRoute,
+  ToolsRoute: ToolsRoute,
   TransportRoute: TransportRoute,
   CColumnRoute: CColumnRoute,
 }

@@ -1,0 +1,51 @@
+.fx-tools { min-width: 0; color: var(--portal-text); }
+.fx-tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 20px; padding: 6px; background: var(--portal-panel); border-radius: 12px; }
+.fx-tabs button { white-space: nowrap; border-radius: 8px; padding: 11px 20px; color: var(--portal-muted); }
+.fx-tabs button[aria-pressed=true] { background: var(--portal-accent); color: #171717; font-weight: 700; }
+.fx-panel { background: var(--portal-panel); border: 1px solid var(--portal-line); border-radius: 14px; padding: 26px; margin-bottom: 20px; min-width: 0; }
+.fx-panel h2 { font-size: 21px; font-weight: 700; }
+.fx-panel h3 { font-size: 16px; font-weight: 600; margin: 24px 0 12px; }
+.fx-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.fx-heading p:last-child { font-size: 13px; color: var(--portal-muted); margin-top: 6px; }
+.fx-eyebrow { color: var(--portal-accent); font-size: 12px; margin-bottom: 8px; }
+.fx-note, .fx-meta { font-size: 12px; color: var(--portal-muted); line-height: 1.8; margin: 12px 0; }
+.fx-meta a, .fx-table button { color: var(--portal-accent); }
+.fx-message { padding: 20px 0; }
+.fx-warning { color: #eeaf64; font-size: 13px; line-height: 1.8; }
+html:not(.dark) .fx-warning { color: #96550b; }
+.fx-search { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; margin: 20px 0; }
+.fx-tools input, .fx-tools select { border: 1px solid var(--portal-line); background: var(--portal-input); border-radius: 8px; padding: 12px; color: var(--portal-text); min-width: 0; }
+.fx-search input { width: min(100%, 280px); }
+.fx-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--portal-line); border-radius: 10px; }
+.fx-table { width: 100%; font-size: 13px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fx-table caption { text-align: left; padding: 14px; font-size: 12px; color: var(--portal-muted); }
+.fx-table td, .fx-table th { padding: 14px 16px; white-space: nowrap; text-align: right; border-top: 1px solid var(--portal-line); }
+.fx-table th { font-weight: 500; }
+.fx-table thead { background: var(--portal-hover); color: var(--portal-muted); }
+.fx-table th:first-child { text-align: left; }
+.fx-table tbody tr:hover { background: var(--portal-hover); }
+.fx-calculator { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin: 25px 0; }
+.fx-field { display: flex; flex: 1 1 180px; flex-direction: column; gap: 9px; font-size: 13px; color: var(--portal-muted); }
+.fx-field input, .fx-field select { width: 100%; font-size: 16px; }
+.fx-swap { border: 1px solid var(--portal-line); border-radius: 8px; padding: 10px 16px; font-size: 20px; }
+.fx-result { border: 1px solid var(--portal-line); border-radius: 12px; padding: 24px; background: linear-gradient(110deg, var(--portal-accent-soft), transparent); overflow-wrap: anywhere; }
+.fx-result > span { color: var(--portal-muted); font-size: 13px; }
+.fx-result strong { display: block; font-size: clamp(25px, 3vw, 40px); margin: 8px 0; color: var(--portal-accent); font-variant-numeric: tabular-nums; }
+.fx-result small { font-size: 18px; }
+.fx-result p { color: var(--portal-muted); font-size: 13px; }
+.fx-shortcuts, .fx-banks { display: grid; grid-template-columns: repeat(auto-fit,minmax(175px,1fr)); gap: 10px; }
+.fx-shortcuts button, .fx-banks a { padding: 13px; border: 1px solid var(--portal-line); border-radius: 8px; font-size: 13px; text-align: left; }
+.fx-banks a { display: flex; align-items: center; gap: 10px; }
+.fx-banks a span:last-child { margin-left: auto; color: var(--portal-faint); }
+.fx-shortcuts button:hover, .fx-banks a:hover { border-color: var(--portal-accent); background: var(--portal-hover); }
+.fx-tools :focus-visible { outline: 2px solid var(--portal-accent); outline-offset: 3px; }
+@media (max-width: 640px) {
+  .fx-panel { padding: 16px; }
+  .fx-heading { align-items: flex-start; }
+  .fx-panel h2 { font-size: 18px; }
+  .fx-tabs button { padding: 10px 12px; font-size: 13px; }
+  .fx-heading .refresh-button { padding: 10px; white-space: nowrap; }
+  .fx-calculator { gap: 12px; }
+  .fx-field { flex-basis: 100%; }
+  .fx-shortcuts, .fx-banks { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
