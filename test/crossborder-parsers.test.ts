@@ -40,7 +40,7 @@ describe("跨境公开来源解析", () => {
     expect(item.extra?.info).toContain("原站更新")
   })
   it("订阅时间在显示层仍区分原站更新和日期精度，不虚构00:00发布时间", () => {
-    const updated = mergeNews([{ id: "marketplacepulse", status: "success", updatedTime: now, items: parseMarketplacePulse(atom().replace(/<published>.*?<\/published>/, ""), now) }])[0]
+    const updated = mergeNews([{ id: "amz123", status: "success", updatedTime: now, items: parseMarketplacePulse(atom().replace(/<published>.*?<\/published>/, ""), now) }])[0]
     expect(topicEntryTime(updated, false)).toContain("更新")
     expect(topicEntryTime(updated, false)).not.toContain("发布")
     const policy = mergeNews([{ id: "mofcom", status: "success", updatedTime: now, items: parseMofcom(mof, now) }])[0]

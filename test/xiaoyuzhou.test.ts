@@ -38,10 +38,10 @@ describe("小宇宙主题播客更新", () => {
     })).rejects.toThrow("RSS unavailable")
   })
   it("ai和跨境电商来源可分别选择并保存至自定义栏目", () => {
-    expect(sources["xiaoyuzhou-ai"].title).toBe("AI播客")
-    expect(sources["xiaoyuzhou-crossborder"].title).toBe("跨境电商播客")
+    expect(Reflect.get(sources, "xiaoyuzhou-ai")).toBeUndefined()
+    expect(Reflect.get(sources, "xiaoyuzhou-crossborder")).toBeUndefined()
     const layout = validateLayout({ version: 1, views: {}, modules: [{ id: "module-podcasts", name: "跨境电商＋AI", sources: ["xiaoyuzhou-ai", "xiaoyuzhou-crossborder"] }] })
-    expect(layout.modules[0].sources).toEqual(["xiaoyuzhou-ai", "xiaoyuzhou-crossborder"])
+    expect(layout.modules[0].sources).toEqual([])
   })
   it("从公开节目页读取单集，保留节目名和真实发布时间，不收集音频或正文", () => {
     const input = { ...episode(), enclosure: { url: "https://example.com/audio.mp3" }, mediaKey: "not-kept", description: "完整长文不收集", shownotes: "全文", transcript: "不收集", url: "javascript:alert(1)" }

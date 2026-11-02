@@ -25,7 +25,6 @@ declare module 'glob:./sources/{*.ts,**/index.ts}' {
   export const kaopu: typeof import('./sources/kaopu')
   export const kuaishou: typeof import('./sources/kuaishou')
   export const linuxdo: typeof import('./sources/linuxdo')
-  export const marketplacepulse: typeof import('./sources/marketplacepulse')
   export const mktnews: typeof import('./sources/mktnews')
   export const mofcom: typeof import('./sources/mofcom')
   export const nowcoder: typeof import('./sources/nowcoder')
@@ -40,7 +39,6 @@ declare module 'glob:./sources/{*.ts,**/index.ts}' {
   export const steam: typeof import('./sources/steam')
   export const v2ex: typeof import('./sources/v2ex')
   export const wallstreetcn: typeof import('./sources/wallstreetcn')
-  export const xiaoyuzhou: typeof import('./sources/xiaoyuzhou')
   export const xueqiu: typeof import('./sources/xueqiu')
   export const zaobao: typeof import('./sources/zaobao')
 }

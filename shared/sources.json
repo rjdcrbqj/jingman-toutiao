@@ -39,16 +39,6 @@
     "color": "blue",
     "interval": 1800000
   },
-  "marketplacepulse": {
-    "title": "英文分析",
-    "name": "Marketplace Pulse",
-    "type": "realtime",
-    "desc": "官方 Atom 订阅的最新英文分析，使用原文关键词匹配，如 Amazon、TikTok、e-commerce。",
-    "column": "finance",
-    "home": "https://www.marketplacepulse.com/",
-    "color": "slate",
-    "interval": 3600000
-  },
   "mofcom": {
     "title": "政策发布",
     "name": "商务部",
@@ -58,37 +48,6 @@
     "home": "https://www.mofcom.gov.cn/zcfb/index.html",
     "color": "red",
     "interval": 3600000
-  },
-  "xiaoyuzhou": {
-    "redirect": "xiaoyuzhou-ai",
-    "name": "小宇宙",
-    "type": "realtime",
-    "desc": "十字路口Crossing、硅谷101的公开最新单集；按发布时间排序，非官方热榜。",
-    "column": "tech",
-    "home": "https://www.xiaoyuzhoufm.com/",
-    "color": "blue",
-    "interval": 1800000,
-    "title": "AI播客"
-  },
-  "xiaoyuzhou-ai": {
-    "name": "小宇宙",
-    "type": "realtime",
-    "desc": "十字路口Crossing、硅谷101的公开最新单集；按发布时间排序，非官方热榜。",
-    "column": "tech",
-    "home": "https://www.xiaoyuzhoufm.com/",
-    "color": "blue",
-    "interval": 1800000,
-    "title": "AI播客"
-  },
-  "xiaoyuzhou-crossborder": {
-    "name": "小宇宙",
-    "type": "realtime",
-    "desc": "跨境电商独立站新人宝典的公开最新单集；按发布时间排序，非官方热榜。",
-    "column": "finance",
-    "home": "https://www.xiaoyuzhoufm.com/",
-    "color": "blue",
-    "interval": 1800000,
-    "title": "跨境电商播客"
   },
   "amz123": {
     "title": "跨境快讯",
@@ -187,6 +146,37 @@
     "color": "blue",
     "interval": 1800000,
     "title": "最热"
+  },
+  "36kr": {
+    "redirect": "36kr-quick",
+    "name": "36氪",
+    "type": "realtime",
+    "disable": "cf",
+    "column": "tech",
+    "home": "https://36kr.com",
+    "color": "blue",
+    "interval": 600000,
+    "title": "快讯"
+  },
+  "36kr-quick": {
+    "name": "36氪",
+    "type": "realtime",
+    "disable": "cf",
+    "column": "tech",
+    "home": "https://36kr.com",
+    "color": "blue",
+    "interval": 600000,
+    "title": "快讯"
+  },
+  "36kr-renqi": {
+    "name": "36氪",
+    "type": "hottest",
+    "disable": "cf",
+    "column": "tech",
+    "home": "https://36kr.com",
+    "color": "blue",
+    "interval": 600000,
+    "title": "人气榜"
   },
   "hupu": {
     "title": "主干道热帖",
@@ -387,6 +377,15 @@
     "color": "gray",
     "interval": 600000,
     "title": "Today"
+  },
+  "kuaishou": {
+    "name": "快手",
+    "type": "hottest",
+    "disable": "cf",
+    "column": "china",
+    "home": "https://www.kuaishou.com",
+    "color": "orange",
+    "interval": 600000
   },
   "kaopu": {
     "name": "靠谱新闻",

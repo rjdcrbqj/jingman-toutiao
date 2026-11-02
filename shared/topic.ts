@@ -67,7 +67,7 @@ export function topicSources(topic: Topic): SourceID[] {
   const names = topic.platforms.map(id => sources[id].name)
   return validSources.filter(id => names.includes(sources[id].name))
 }
-export const topicSubscriptionSources = ["policy", "dny123", "cifnews", "ikjzd", "marketplacepulse", "mofcom"] as const satisfies readonly SourceID[]
+export const topicSubscriptionSources = ["policy", "dny123", "cifnews", "ikjzd", "mofcom"] as const satisfies readonly SourceID[]
 export function topicFeedSources(ids: readonly SourceID[], includeExisting: boolean): SourceID[] {
   return ids.filter(id => includeExisting || (topicSubscriptionSources as readonly SourceID[]).includes(id))
 }

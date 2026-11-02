@@ -68,7 +68,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
     setRunning(true)
     const keywords = topic.include.slice(0, termCount)
     const jobs: TopicJob<TopicSearchBatch>[] = []
-    const preferred = ["amz123", "aihot", "xiaoyuzhou-ai", "xiaoyuzhou-crossborder"]
+    const preferred = ["amz123", "aihot"]
     const ordered = [...ids].sort((a, b) => (!preferred.includes(a) ? 100 : preferred.indexOf(a)) - (!preferred.includes(b) ? 100 : preferred.indexOf(b)))
     const subscriptions = topicFeedSources(ordered, false)
     // Load subscriptions first so a slow search cannot hold back their content.
@@ -187,7 +187,7 @@ export function TopicFeed({ topic, query, refresh, edit, change }: { topic: Topi
           {webResults.map(([key, r]) => r.status === "success" && r.value.web?.status === "cache" ? <p className="topic-search-error" key={key}>{`${key.slice(4)}：${webReplyLabel(r.value.web)}`}</p> : null)}
         </div>
         <p>已接入AMZ123、华尔街见闻文章、GitHub项目，以及独立RSSHub提供的微博关键词、百度网页和贴吧帖子搜索。</p>
-        <p>雨果跨境、跨境知道、Marketplace Pulse、商务部政策在主题选中范围内自动获取最新资讯，按关键词匹配；这部分不是全站搜索。英文原文可使用 Amazon、TikTok 等英文关键词。</p>
+        <p>雨果跨境、跨境知道、商务部政策在主题选中范围内自动获取最新资讯，按关键词匹配；这部分不是全站搜索。英文原文可使用 Amazon、TikTok 等英文关键词。</p>
         <p>百度返回网页结果，已过滤识别出的推广链接；缺少发布日期的内容单独列出。B站主动搜索尚未通过测试，知乎主动搜索待授权，仍可前往平台搜索。</p>
         <p>每个网站每个词先搜索前20条，再按排除词、时间和排序整理；不代表全站全部结果。</p>
         <p role="status">

@@ -1,7 +1,7 @@
 import * as cheerio from "cheerio"
 import type { IntelligenceSource } from "@shared/intelligence"
 
-const hosts = new Set(["www.amz123.com", "amz123.com", "www.dny123.com", "www.cifnews.com", "www.ikjzd.com", "www.marketplacepulse.com", "www.gov.cn", "www.mofcom.gov.cn"])
+const hosts = new Set(["www.amz123.com", "amz123.com", "www.dny123.com", "www.cifnews.com", "www.ikjzd.com", "www.gov.cn", "www.mofcom.gov.cn"])
 export function extractIntelligenceText(html: string): string {
   const $ = cheerio.load(html)
   $("script,style,nav,header,footer,aside,form").remove()

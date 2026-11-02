@@ -7,7 +7,6 @@ describe("跨境资讯来源接入", () => {
     ["dny123", "DNY123", "https://www.dny123.com/t"],
     ["cifnews", "雨果跨境", "https://www.cifnews.com/"],
     ["ikjzd", "跨境知道", "https://www.ikjzd.com/"],
-    ["marketplacepulse", "Marketplace Pulse", "https://www.marketplacepulse.com/"],
     ["mofcom", "商务部", "https://www.mofcom.gov.cn/zcfb/index.html"],
   ])("注册可实际获取的来源 %s，栏目选择使用正确官网", (id, name, home) => {
     expect(Reflect.get(originSources, id)).toMatchObject({ name, home, column: "finance", type: "realtime" })
@@ -15,7 +14,7 @@ describe("跨境资讯来源接入", () => {
   it("主题默认获取新增资讯订阅，保持旧热点列表为可选，不将订阅匹配当站内搜索", () => {
     const select = Reflect.get(topic, "topicFeedSources")
     expect(select).toBeTypeOf("function")
-    expect(select(["policy", "cifnews", "ikjzd", "marketplacepulse", "mofcom", "nowcoder"], false)).toEqual(["policy", "cifnews", "ikjzd", "marketplacepulse", "mofcom"])
+    expect(select(["policy", "cifnews", "ikjzd", "mofcom", "nowcoder"], false)).toEqual(["policy", "cifnews", "ikjzd", "mofcom"])
     expect(select(["mofcom"], false)).toEqual(["mofcom"])
     expect(select(["nowcoder"], false)).toEqual([])
     expect(select(["cifnews", "nowcoder"], true)).toEqual(["cifnews", "nowcoder"])

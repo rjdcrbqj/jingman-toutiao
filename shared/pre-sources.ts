@@ -53,16 +53,6 @@ export const originSources = {
     interval: Time.Common,
     desc: "跨境知道官网公开最新文章，原始日期和原文链接；不含需登录的内容。",
   },
-  "marketplacepulse": {
-    name: "Marketplace Pulse",
-    title: "英文分析",
-    home: "https://www.marketplacepulse.com/",
-    color: "slate",
-    type: "realtime",
-    column: "finance",
-    interval: Time.Slow,
-    desc: "官方 Atom 订阅的最新英文分析，使用原文关键词匹配，如 Amazon、TikTok、e-commerce。",
-  },
   "mofcom": {
     name: "商务部",
     title: "政策发布",
@@ -72,25 +62,6 @@ export const originSources = {
     column: "finance",
     interval: Time.Slow,
     desc: "商务部政策发布栏目，保留官方发布日期和政策原文链接。",
-  },
-  "xiaoyuzhou": {
-    name: "小宇宙",
-    home: "https://www.xiaoyuzhoufm.com/",
-    color: "blue",
-    type: "realtime",
-    interval: Time.Common,
-    sub: {
-      ai: {
-        title: "AI播客",
-        column: "tech",
-        desc: "十字路口Crossing、硅谷101的公开最新单集；按发布时间排序，非官方热榜。",
-      },
-      crossborder: {
-        title: "跨境电商播客",
-        column: "finance",
-        desc: "跨境电商独立站新人宝典的公开最新单集；按发布时间排序，非官方热榜。",
-      },
-    },
   },
   "amz123": {
     name: "AMZ123",
