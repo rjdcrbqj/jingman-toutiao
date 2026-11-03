@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useNavigate, useSearch } from "@tanstack/react-router"
+import { useMedia } from "react-use"
 import { commercePlatforms, filterCommerceLinks } from "@shared/commerce"
 import type { CommerceKind, CommercePlatform } from "@shared/commerce"
 
@@ -9,7 +10,21 @@ const sections: { kind: CommerceKind, title: string, description: string, icon: 
 ]
 
 export function CommerceDirectory({ query, clearSearch }: { query: string, clearSearch: () => void }) {
-  const [platform, setPlatform] = useState<CommercePlatform | "all">("amazon")
+  const { platform = "all" } = useSearch({ from: "/selection" })
+  const navigate = useNavigate({ from: "/selection" })
+  const mobile = useMedia("(pointer: coarse), (max-width: 768px)", false)
+  function setPlatform(next: CommercePlatform | "all") {
+    if (next === platform) return
+    if (next === "all" && window.history.state?.commerceParent) {
+      window.history.back()
+      return
+    }
+    void navigate({
+      search: next === "all" ? {} : { platform: next },
+      replace: platform !== "all",
+      state: previous => ({ ...previous, commerceParent: next !== "all" && (platform === "all" || Boolean(window.history.state?.commerceParent)) }),
+    })
+  }
   const current = commercePlatforms.find(item => item.id === platform)
   const links = filterCommerceLinks(platform, query)
   return (
@@ -80,7 +95,7 @@ export function CommerceDirectory({ query, clearSearch }: { query: string, clear
                   {items.map((link) => {
                     const source = commercePlatforms.find(item => item.id === link.platform)!
                     return (
-                      <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer" className="commerce-link" aria-label={`${source.name} ${link.label}（新标签页打开）`}>
+                      <a key={link.id} href={link.url} target={mobile ? "_self" : "_blank"} rel="noopener noreferrer" className="commerce-link" aria-label={`${source.name} ${link.label}${mobile ? "" : "（新标签页打开）"}`}>
                         {link.country
                           ? <img className="commerce-flag" src={`/flags/${link.country}.svg`} alt="" loading="lazy" width="44" height="33" />
                           : <span className="commerce-link-mark" style={{ color: source.color }}>{source.mark}</span>}
@@ -96,7 +111,10 @@ export function CommerceDirectory({ query, clearSearch }: { query: string, clear
               </section>
             )
           })}
-      <p className="commerce-footnote">所有入口在新标签页打开。部分站点和工具需登录或符合当地访问条件；全球站的国家与配送地区请在原网站内选择。</p>
+      <p className="commerce-footnote">
+        {mobile ? "从国家站返回可回到当前平台。" : "所有入口在新标签页打开。"}
+        部分站点和工具需登录或符合当地访问条件；全球站的国家与配送地区请在原网站内选择。
+      </p>
     </main>
   )
 }
