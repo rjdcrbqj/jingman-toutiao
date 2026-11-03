@@ -260,7 +260,7 @@ export function ExchangeTools() {
         <div className="fx-banks">
           {bankLinks.map(bank => (
             <a key={bank.name} href={bank.url} target="_blank" rel="noopener noreferrer">
-              <span className="i-ph:bank" aria-hidden="true" />
+              <img className="fx-bank-logo" src={bank.icon} alt="" width={24} height={24} loading="lazy" />
               {bank.name}
               <span aria-hidden="true">↗</span>
             </a>

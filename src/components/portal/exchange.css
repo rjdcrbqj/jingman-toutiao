@@ -49,3 +49,5 @@ html:not(.dark) .fx-warning { color: #96550b; }
   .fx-field { flex-basis: 100%; }
   .fx-shortcuts, .fx-banks { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.fx-bank-logo { width: 24px; height: 24px; object-fit: contain; flex: 0 0 24px; background: #fff; border-radius: 4px; padding: 2px; }
