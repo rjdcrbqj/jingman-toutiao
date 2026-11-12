@@ -175,6 +175,11 @@ html:not(.dark) {
 .intelligence-options, .intelligence-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 .intelligence-options label { display: inline-flex; align-items: center; gap: 4px; }
 .intelligence-input { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid var(--portal-border); border-radius: 8px; background: transparent; color: inherit; }
+select.intelligence-input, select.intelligence-input option {
+  background-color: var(--portal-input);
+  color: var(--portal-text);
+}
+select.intelligence-input { border-color: var(--portal-line); }
 .intelligence-item { padding: 20px 0; border-top: 1px solid var(--portal-border); }
 .intelligence-item h3 { font-size: 17px; margin-bottom: 12px; }
 .intelligence-item p { line-height: 1.8; margin: 6px 0; }
