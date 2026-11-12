@@ -28,6 +28,33 @@ export interface IntelligenceItem extends IntelligenceSource {
   relevance: string
 }
 
+export const intelligenceTopics = {
+  all: { label: "综合情报", categories: [], guidance: "" },
+  policy: {
+    label: "平台政策",
+    categories: ["平台政策"],
+    guidance: "优先选有明确规则变化、适用范围或截止期限的消息。说明受影响的站点和卖家、何时生效，下一步指向可核对的平台公告或卖家后台。只在材料提供官方链接时引用该链接。",
+  },
+  logistics: {
+    label: "物流与费用",
+    categories: ["物流履约", "费用变化"],
+    guidance: "优先选会改变线路、承运服务、交付时效或费用的消息。说明涉及的线路、费用项目或货物，下一步明确要查哪批货、哪项报价或哪份通知。未知的涨幅、时效和适用订单写待核实。",
+  },
+  product: {
+    label: "选品机会",
+    categories: ["选品机会"],
+    guidance: "优先选有实际需求信号的消息，如销量、搜索趋势或明确的品类变化。说明信号对应的市场、品类及证据强弱，并给出可验证的下一步。报道热度不能视作销量或下单依据。",
+  },
+} as const
+
+export type IntelligenceTopic = keyof typeof intelligenceTopics
+
+export function validateIntelligenceTopic(value: unknown): IntelligenceTopic {
+  if (value === undefined) return "all"
+  if (typeof value !== "string" || !Object.prototype.hasOwnProperty.call(intelligenceTopics, value)) throw new Error("情报专题不正确")
+  return value as IntelligenceTopic
+}
+
 export function validateCount(value: unknown): number {
   if (value === undefined) return 6
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) throw new Error("请输入大于零的整数条数")

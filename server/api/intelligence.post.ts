@@ -2,7 +2,7 @@ import process from "node:process"
 import { createError, defineEventHandler, getHeader, readBody, setHeader } from "h3"
 import { hottestPrioritySources } from "@shared/portal"
 import { sources } from "@shared/sources"
-import { intelligencePrompt, sortIntelligence, validateCount, validateProfile } from "@shared/intelligence"
+import { intelligencePrompt, intelligenceTopics, sortIntelligence, validateCount, validateIntelligenceTopic, validateProfile } from "@shared/intelligence"
 import type { IntelligenceItem, IntelligenceSource } from "@shared/intelligence"
 import { enrichIntelligenceSource } from "../intelligence-content"
 import { getCacheTable } from "../database/cache"
@@ -21,13 +21,18 @@ export default defineEventHandler(async (event) => {
   if (!key || new TextEncoder().encode(key).length < 32) throw createError({ statusCode: 503, message: "情报助手尚未配置，请联系站长" })
   let profile
   let count
+  let topic
   try {
     const body = await readBody(event)
     profile = validateProfile(body)
     count = validateCount(body.count)
+    topic = validateIntelligenceTopic(body.topic)
   } catch {
-    throw createError({ statusCode: 400, message: "筛选设置或生成条数不正确，条数需为正整数" })
+    throw createError({ statusCode: 400, message: "业务设置、情报专题或生成条数不正确" })
   }
+  const { label, guidance } = intelligenceTopics[topic]
+  const categories: readonly string[] = intelligenceTopics[topic].categories
+  const matchesTopic = (item: IntelligenceItem) => !categories.length || categories.includes(item.category ?? "")
   const cache = await getCacheTable()
   if (!cache) throw createError({ statusCode: 503, message: "资讯缓存不可用" })
   const now = Date.now()
@@ -54,24 +59,26 @@ export default defineEventHandler(async (event) => {
   // Small batches avoid truncation without imposing a user usage quota.
   while (items.length < target && remaining.length) {
     const batchCount = Math.min(6, target - items.length)
-    const result = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt.replaceAll("6条", `${batchCount}条`) }, { role: "user", content: JSON.stringify({ profile, alreadySelected: items.map(({ title, summary }) => ({ title, summary })), count: batchCount, articles: remaining.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], remaining, batchCount, true)
+    const prompt = intelligencePrompt.replaceAll("6条", `${batchCount}条`) + (guidance ? `\n本次只生成「${label}」专题，category 只能为 ${categories.join("、")}，排除无关资讯，不必凑数。${guidance}` : "")
+    const result = await generateWithFallback(key, [{ role: "system", content: prompt }, { role: "user", content: JSON.stringify({ profile, alreadySelected: items.map(({ title, summary }) => ({ title, summary })), count: batchCount, articles: remaining.map(({ id, title, source, date }) => ({ id, title, source, date })) }) }], remaining, batchCount, true)
     models.add(result.model)
     // Read only selected articles, six at a time; never send credentials upstream.
-    const enriched = await Promise.all(result.items.map(enrichIntelligenceSource))
+    const selected = result.items.filter(matchesTopic)
+    const enriched = await Promise.all(selected.map(enrichIntelligenceSource))
     if (enriched.some(item => item.evidence === "excerpt")) {
       try {
-        const refined = await generateWithFallback(key, [{ role: "system", content: intelligencePrompt.replaceAll("6条", `${batchCount}条`) }, { role: "user", content: JSON.stringify({ profile, count: batchCount, articles: enriched }) }], enriched, batchCount, true)
+        const refined = await generateWithFallback(key, [{ role: "system", content: prompt }, { role: "user", content: JSON.stringify({ profile, count: batchCount, articles: enriched }) }], enriched, batchCount, true)
         models.add(refined.model)
         const originalById = new Map(result.items.map(item => [item.id, item]))
-        items.push(...refined.items.map((item) => {
+        items.push(...refined.items.filter(matchesTopic).map((item) => {
           const related = [...(item.relatedSources ?? []), ...(originalById.get(item.id)?.relatedSources ?? []), ...(item.relatedSources ?? []).flatMap(source => originalById.get(source.id)?.relatedSources ?? [])]
           return { ...item, relatedSources: [...new Map(related.map(source => [source.id, source])).values()] }
         }))
       } catch {
-        items.push(...result.items)
+        items.push(...selected)
       }
     } else {
-      items.push(...result.items)
+      items.push(...selected)
     }
     const used = new Set([...items, ...result.items].flatMap(item => [item.id, ...(item.relatedSources ?? []).map(source => source.id)]))
     remaining = remaining.filter(item => !used.has(item.id))

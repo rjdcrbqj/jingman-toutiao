@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
-import type { IntelligenceItem, IntelligenceProfile } from "@shared/intelligence"
-import { isSelectedTask, sortIntelligence, validateCount, validateProfile } from "@shared/intelligence"
+import type { IntelligenceItem, IntelligenceProfile, IntelligenceTopic } from "@shared/intelligence"
+import { intelligenceTopics, isSelectedTask, sortIntelligence, validateCount, validateIntelligenceTopic, validateProfile } from "@shared/intelligence"
 
 interface Report {
+  topic?: IntelligenceTopic
   requestedCount?: number
   contentVersion?: number
   day: string
@@ -53,21 +54,26 @@ export function Intelligence() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [view, setView] = useState<"day" | "week">("day")
+  const [topic, setTopic] = useState<IntelligenceTopic>("all")
   const attempted = useRef(false)
-  const today = reports.find(r => r.day === day() && r.profileKey === JSON.stringify(profile))
+  const today = reports.find(r => r.day === day() && r.profileKey === JSON.stringify(profile) && (r.topic ?? "all") === topic)
   const toggle = (key: "platforms" | "countries", value: string) => setProfile(p => ({ ...p, [key]: p[key].includes(value) ? p[key].filter(x => x !== value) : [...p[key], value] }))
   const generate = async (requestedProfile = profile) => {
+    const reportDay = day()
     setBusy(true)
     setError("")
     try {
       const validated = validateProfile(requestedProfile)
       const requestedCount = validateCount(Number(count))
-      const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...validated, count: requestedCount }) })
+      const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...validated, count: requestedCount, topic }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result?.message || result?.data?.message || "日报暂不可用")
-      const report: Report = { ...result, day: day(), profileKey: JSON.stringify(validated) }
+      const report: Report = { ...result, topic, day: reportDay, profileKey: JSON.stringify(validated) }
       setReports((previous) => {
-        const next = [report, ...previous.filter(r => r.day !== report.day)].slice(0, 7)
+        const next = [report, ...previous.filter(r =>
+          report.generatedAt - r.generatedAt < 7 * 86400000
+          && (r.day !== report.day || (r.topic ?? "all") !== topic),
+        )]
         localStorage.setItem(REPORT_KEY, JSON.stringify(next))
         return next
       })
@@ -148,6 +154,24 @@ export function Intelligence() {
         </form>
       )}
       <div className="intelligence-actions">
+        {view === "day" && (
+          <label>
+            情报专题
+            {" "}
+            <select
+              className="intelligence-input"
+              style={{ width: "auto", display: "inline-block" }}
+              value={topic}
+              disabled={busy}
+              onChange={(event) => {
+                setTopic(validateIntelligenceTopic(event.target.value))
+                setError("")
+              }}
+            >
+              {Object.entries(intelligenceTopics).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        )}
         <label>
           生成条数
           {" "}
@@ -158,9 +182,19 @@ export function Intelligence() {
         </label>
         <button type="button" className="customize-platforms" onClick={() => setView("day")}>今日日报</button>
         <button type="button" className="customize-platforms" onClick={() => setView("week")}>本周待办</button>
-        <button type="button" className="customize-platforms" disabled={busy || !configured} onClick={() => void generate()}>{busy ? "生成中…" : "重新生成"}</button>
+        <button
+          type="button"
+          className="customize-platforms"
+          disabled={busy || !configured}
+          onClick={() => {
+            setView("day")
+            void generate()
+          }}
+        >
+          {busy ? "生成中…" : today ? "重新生成" : "生成日报"}
+        </button>
       </div>
-      <p className="layout-hint">可选择常用条数或输入自定义数量，点击“重新生成”生效。按北京时间日期从新到旧，同一天按重要程度从高到低排列；日期不明的置后。重要程度由模型评估。</p>
+      {view === "day" && <p className="layout-hint">选择专题和条数后生成日报。按北京时间日期从新到旧排列，同一天优先显示重要程度较高的情报，日期不明的置后。</p>}
       {view === "day" && today && (
         <p className="layout-hint">
           本次生成
@@ -188,7 +222,7 @@ export function Intelligence() {
           {today.sources.join("、")}
         </p>
       )}
-      {!busy && !tasks.length && <p className="layout-hint">{view === "week" ? "暂无已加入的待办。可在今日日报中选择“加入待办”。" : today ? "本次没有找到符合条件的资讯。" : configured ? "今天还没有日报。" : "请先填写业务设置。"}</p>}
+      {!busy && !tasks.length && <p className="layout-hint">{view === "week" ? "暂无已加入的待办。可在今日日报中选择“加入待办”。" : today ? "本次没有找到符合条件的资讯。" : configured ? "所选专题今天还没有日报。" : "请先填写业务设置。"}</p>}
       {tasks.map(item => (
         <article className="intelligence-item" key={item.url}>
           <h3>

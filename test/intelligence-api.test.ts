@@ -8,14 +8,38 @@ vi.mock("../server/database/cache", () => ({
 
 const details = { category: "平台政策", score: 8, scoreReason: "适用范围需核对", scope: "美国业务待核实", effectiveDate: "材料未说明" }
 const profile = { platforms: ["亚马逊"], countries: ["美国"], products: "家居", topics: "政策" }
-function request(origin = "https://example.test", count?: number) {
-  return toWebHandler(createApp().use(handler))(new Request("https://example.test/api/intelligence", { method: "POST", headers: { "content-type": "application/json", "origin": origin, "host": "example.test" }, body: JSON.stringify({ ...profile, count }) }))
+function request(origin = "https://example.test", count?: number, topic?: string) {
+  return toWebHandler(createApp().use(handler))(new Request("https://example.test/api/intelligence", { method: "POST", headers: { "content-type": "application/json", "origin": origin, "host": "example.test" }, body: JSON.stringify({ ...profile, count, topic }) }))
 }
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
 describe("intelligence API", () => {
+  it("uses the selected topic and excludes out-of-topic model results", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-only-secret-at-least-thirty-two-characters")
+    const mockFetch = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { messages } = JSON.parse(init.body as string)
+      expect(messages[0].content).toContain("category 只能为 物流履约、费用变化")
+      const { articles } = JSON.parse(messages[1].content)
+      const items = articles.filter(({ id }: { id: string }) => id === "1" || id === "2").map(({ id }: { id: string }) => ({
+        ...details,
+        id,
+        category: id === "1" ? "费用变化" : "平台政策",
+        summary: "费用有变化",
+        relevance: "可能影响美国站",
+        action: "核对后台费率",
+      }))
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ items }) } }] })
+    })
+    vi.stubGlobal("fetch", mockFetch)
+    expect((await request(undefined, 2, "unknown")).status).toBe(400)
+    expect(mockFetch).not.toHaveBeenCalled()
+    const response = await request(undefined, 2, "logistics")
+    expect(response.status).toBe(200)
+    const result = await response.json() as { items: { category: string }[] }
+    expect(result.items.map(item => item.category)).toEqual(["费用变化"])
+  })
   it.each([6, 3])("honors ten requested items even when the first batch returns %i", async (firstCount) => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-only-secret-at-least-thirty-two-characters")
     const counts: number[] = []
