@@ -198,6 +198,8 @@ export function AmazonRankings() {
   const [board, setBoard] = useState<Board>("best")
   const [data, setData] = useState<BoardData>()
   const [error, setError] = useState("")
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState("")
   const [retry, setRetry] = useState(0)
   const [query, setQuery] = useState("")
   const [filters, setFilters] = useState<Filter[]>([])
@@ -265,6 +267,7 @@ export function AmazonRankings() {
     setSelected(id)
     setData(undefined)
     setError("")
+    setExportError("")
     setPage(0)
     setFilters([])
     setQuick([])
@@ -304,6 +307,28 @@ export function AmazonRankings() {
     setPage(0)
   }
 
+  async function downloadFiltered() {
+    if (!data || !snapshot || !visible.length || exporting) return
+    setExporting(true)
+    setExportError("")
+    try {
+      const { filteredWorkbook } = await import("./amazon-ranking-export")
+      const workbook = await filteredWorkbook(`${asset}.xlsx`, data.columns, data.rows, visible)
+      const url = URL.createObjectURL(new Blob([workbook.slice().buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }))
+      const download = document.createElement("a")
+      download.href = url
+      download.download = `Amazon${labels[board]}_筛选结果_${snapshot.day}_${visible.length}条.xlsx`
+      download.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 15000)
+    } catch (error) {
+      setExportError(error instanceof Error && /[\u4E00-\u9FFF]/.test(error.message) ? error.message : "生成筛选结果失败，请重试。")
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <main className="commerce-directory amazon-rankings" id="news-content" tabIndex={-1}>
       <Link to="/product-research" className="amazon-back">← 选品分析</Link>
@@ -336,7 +361,11 @@ export function AmazonRankings() {
               Excel（含图）
             </a>
           )}
+          <button className="refresh-button amazon-filter-export" type="button" disabled={!visible.length || exporting} onClick={() => void downloadFiltered()}>
+            {exporting ? "正在生成含图 Excel…" : "下载筛选结果"}
+          </button>
         </div>
+        {exportError && <p role="alert">{exportError}</p>}
         {data && (
           <>
             <QuickFilters columns={data.columns} rows={data.rows} values={quick} update={updateQuick} />

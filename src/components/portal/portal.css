@@ -452,6 +452,7 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
   background: var(--portal-input);
 }
 .amazon-toolbar select option { color: var(--portal-text); background: var(--portal-panel); }
+.amazon-filter-export:not(:disabled) { color: var(--portal-accent); border-color: var(--portal-accent); }
 .amazon-quick-filters {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px;
   padding-top: 12px; border-top: 1px solid var(--portal-line);
