@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { filterResearchLinks, researchCategories } from "@shared/product-research"
 import type { ResearchCategory } from "@shared/product-research"
@@ -7,6 +8,16 @@ export function ProductResearch({ query, clearSearch }: { query: string, clearSe
   const links = filterResearchLinks(category, query)
   return (
     <main className="commerce-directory research-directory" id="news-content" tabIndex={-1}>
+      <section className="portal-panel amazon-controls">
+        <Link to="/amazon-rankings" className="research-link">
+          <span className="research-badge" aria-hidden="true"><span className="i-ph:ranking" /></span>
+          <span className="research-copy">
+            <strong>亚马逊每日榜单</strong>
+            <span>美国站家居畅销榜与新品榜 · 筛选与下载 Excel</span>
+          </span>
+          <span className="i-ph:arrow-right commerce-external" aria-hidden="true" />
+        </Link>
+      </section>
       <div className="commerce-platforms research-categories" role="group" aria-label="选品工具分类">
         <button type="button" aria-pressed={category === "all"} className={category === "all" ? "active" : ""} onClick={() => setCategory("all")}>全部工具</button>
         {researchCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? "active" : ""} onClick={() => setCategory(item.id)}>{item.label}</button>)}

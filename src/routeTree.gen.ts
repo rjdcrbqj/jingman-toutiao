@@ -16,6 +16,7 @@ import { Route as StoreGuidesRouteImport } from './routes/store-guides'
 import { Route as SelectionRouteImport } from './routes/selection'
 import { Route as ProductResearchRouteImport } from './routes/product-research'
 import { Route as IntelligenceRouteImport } from './routes/intelligence'
+import { Route as AmazonRankingsRouteImport } from './routes/amazon-rankings'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CColumnRouteImport } from './routes/c.$column'
 
@@ -54,6 +55,11 @@ const IntelligenceRoute = IntelligenceRouteImport.update({
   path: '/intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AmazonRankingsRoute = AmazonRankingsRouteImport.update({
+  id: '/amazon-rankings',
+  path: '/amazon-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -67,6 +73,7 @@ const CColumnRoute = CColumnRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/amazon-rankings': typeof AmazonRankingsRoute
   '/intelligence': typeof IntelligenceRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/amazon-rankings': typeof AmazonRankingsRoute
   '/intelligence': typeof IntelligenceRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
@@ -90,6 +98,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/amazon-rankings': typeof AmazonRankingsRoute
   '/intelligence': typeof IntelligenceRoute
   '/product-research': typeof ProductResearchRoute
   '/selection': typeof SelectionRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/amazon-rankings'
     | '/intelligence'
     | '/product-research'
     | '/selection'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/amazon-rankings'
     | '/intelligence'
     | '/product-research'
     | '/selection'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/amazon-rankings'
     | '/intelligence'
     | '/product-research'
     | '/selection'
@@ -137,6 +149,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AmazonRankingsRoute: typeof AmazonRankingsRoute
   IntelligenceRoute: typeof IntelligenceRoute
   ProductResearchRoute: typeof ProductResearchRoute
   SelectionRoute: typeof SelectionRoute
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/amazon-rankings': {
+      id: '/amazon-rankings'
+      path: '/amazon-rankings'
+      fullPath: '/amazon-rankings'
+      preLoaderRoute: typeof AmazonRankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -217,6 +237,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AmazonRankingsRoute: AmazonRankingsRoute,
   IntelligenceRoute: IntelligenceRoute,
   ProductResearchRoute: ProductResearchRoute,
   SelectionRoute: SelectionRoute,

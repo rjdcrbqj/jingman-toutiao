@@ -435,3 +435,42 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 
 .store-guide-icon { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; border-radius: 6px; background: #fff; }
 .store-guide-category { display: inline-block; color: var(--portal-accent); font-size: 10px; margin-top: 5px; }
+
+/* Amazon daily rankings */
+.amazon-rankings { min-width: 0; }
+.amazon-back { align-self: start; color: var(--portal-muted); }
+.amazon-controls { display: grid; gap: 12px; padding: 14px 16px; }
+.amazon-controls p { margin: 0; color: var(--portal-muted); }
+.amazon-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.amazon-toolbar label { display: grid; gap: 4px; font-size: 13px; }
+.amazon-toolbar input, .amazon-toolbar select {
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--portal-line);
+  border-radius: 8px;
+  color: var(--portal-text);
+  background: var(--portal-input);
+}
+.amazon-toolbar select option { color: var(--portal-text); background: var(--portal-panel); }
+.amazon-filters .amazon-toolbar { margin-top: 10px; }
+.amazon-filters summary { cursor: pointer; }
+.amazon-results { overflow: hidden; min-width: 0; }
+.amazon-scroll { overflow: auto; }
+.amazon-results table { width: 100%; min-width: 890px; border-collapse: collapse; text-align: left; font-size: 13px; }
+.amazon-results th, .amazon-results td { border-bottom: 1px solid var(--portal-line); padding: 9px 12px; }
+.amazon-results th { background: var(--portal-input); white-space: nowrap; }
+.amazon-results td:nth-child(3) { min-width: 230px; }
+.amazon-results td:nth-child(4) { min-width: 170px; overflow-wrap: anywhere; }
+.amazon-results td:nth-child(8) { white-space: nowrap; }
+.amazon-results td img { display: block; object-fit: contain; background: white; border-radius: 5px; }
+.amazon-results td small { display: block; color: var(--portal-muted); margin-top: 4px; }
+.amazon-results td a:hover, .amazon-detail a:hover, .amazon-back:hover { text-decoration: underline; }
+.amazon-pagination { display: flex; align-items: center; justify-content: center; padding: 12px; gap: 14px; }
+.amazon-detail { width: min(700px, 94vw); max-height: 85vh; margin: auto; padding: 18px; color: var(--portal-text); background: var(--portal-panel); overflow: auto; }
+.amazon-detail::backdrop { background: #111a; }
+.amazon-detail .amazon-toolbar { justify-content: space-between; align-items: start; }
+.amazon-detail h2 { max-width: 85%; margin: 0; font-size: 18px; }
+.amazon-detail dl { margin-top: 12px; }
+.amazon-detail dl > div { display: grid; grid-template-columns: minmax(100px, 35%) 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--portal-line); }
+.amazon-detail dt { color: var(--portal-muted); }
+.amazon-detail dd { overflow-wrap: anywhere; margin: 0; }
