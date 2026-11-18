@@ -462,7 +462,8 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .amazon-results td:nth-child(3) { min-width: 230px; }
 .amazon-results td:nth-child(4) { min-width: 170px; overflow-wrap: anywhere; }
 .amazon-results td:nth-child(8) { white-space: nowrap; }
-.amazon-results td img { display: block; object-fit: contain; background: white; border-radius: 5px; }
+.amazon-results td img { display: block; width: 128px; height: 128px; max-width: none; object-fit: contain; background: white; border-radius: 5px; }
+@media (max-width: 760px) { .amazon-results td img { width: 96px; height: 96px; } }
 .amazon-results td small { display: block; color: var(--portal-muted); margin-top: 4px; }
 .amazon-results td a:hover, .amazon-detail a:hover, .amazon-back:hover { text-decoration: underline; }
 .amazon-pagination { display: flex; align-items: center; justify-content: center; padding: 12px; gap: 14px; }

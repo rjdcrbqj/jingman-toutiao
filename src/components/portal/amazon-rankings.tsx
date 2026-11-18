@@ -234,7 +234,7 @@ export function AmazonRankings() {
               <tbody>
                 {visible.slice(page * pageSize, (page + 1) * pageSize).map((row, index) => (
                   <tr key={page * pageSize + index}>
-                    <td>{sourceUrl(row[9]) && <img width="64" height="60" src={sourceUrl(row[9])} loading="lazy" referrerPolicy="no-referrer" alt="" />}</td>
+                    <td>{sourceUrl(row[9]) && <img width="128" height="128" src={sourceUrl(row[9])} loading="lazy" referrerPolicy="no-referrer" alt="" />}</td>
                     <td>{row[1]}</td>
                     <td>
                       <a href={sourceUrl(row[7])} target="_blank" rel="noreferrer">{row[3]}</a>
