@@ -5,7 +5,9 @@ import { bankLinks, bankSource, commonCurrencies, convertCurrency, currencyName,
 import "./exchange.css"
 import { ProfitCalculator } from "./profit"
 
-const sections = ["人民币汇率牌价", "汇率换算器", "在线汇率换算", "FBA / FBM 利润计算器"] as const
+const fbaSection = "FBA 利润计算器"
+const fbmSection = "FBM 利润计算器"
+const sections = ["人民币汇率牌价", "汇率换算器", "在线汇率换算", fbaSection, fbmSection] as const
 type Section = typeof sections[number]
 function dateTime(value: string | number) {
   return new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })
@@ -23,7 +25,8 @@ export function ExchangeTools() {
   const [amount, setAmount] = useState("100")
   const [from, setFrom] = useState("USD")
   const [to, setTo] = useState("CNY")
-  const bank = useQuery({ queryKey: ["exchange", "bank"], queryFn: () => getExchange<BankQuote[]>("bank"), staleTime: 60000, retry: 1, enabled: section !== sections[3] })
+  const isProfitSection = section === fbaSection || section === fbmSection
+  const bank = useQuery({ queryKey: ["exchange", "bank"], queryFn: () => getExchange<BankQuote[]>("bank"), staleTime: 60000, retry: 1, enabled: !isProfitSection })
   const reference = useQuery({ queryKey: ["exchange", "reference"], queryFn: () => getExchange<ReferenceRates>("reference"), staleTime: 3600000, retry: 1, enabled: section === sections[1] || section === sections[2] })
   const data = reference.data?.data
   const codes = data ? [...commonCurrencies.filter(code => data.rates[code]), ...Object.keys(data.rates).filter(code => !commonCurrencies.includes(code)).sort()] : commonCurrencies
@@ -71,8 +74,9 @@ export function ExchangeTools() {
           </button>
         ))}
       </div>
-      {section === sections[3] && <ProfitCalculator />}
-      <div hidden={section === sections[3]}>
+      <ProfitCalculator mode="FBA" active={section === fbaSection} />
+      <ProfitCalculator mode="FBM" active={section === fbmSection} />
+      <div hidden={isProfitSection}>
         <section className="fx-panel">
           <div className="fx-heading">
             <div>

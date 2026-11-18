@@ -32,14 +32,16 @@ const groups: { label: string, keys: Field[] }[] = [
   { label: "商品规格", keys: ["length", "width", "height", "weight", "divisor"] },
   { label: "收入与销量", keys: ["price", "shipping", "units", "exchange"] },
   { label: "商品与营销成本", keys: ["purchase", "inbound", "other", "commission", "advertising", "promotion", "external", "returns", "returnCost"] },
-  { label: "FBA 配送与仓储", keys: ["fba", "low", "peak"] },
-  { label: "FBM 配送与仓储", keys: ["fbm", "own"] },
 ]
+const fulfillment = {
+  FBA: { delivery: "fba", storage: [{ key: "low", label: "1–9 月" }, { key: "peak", label: "10–12 月" }] },
+  FBM: { delivery: "fbm", storage: [{ key: "own", label: "自配送" }] },
+} as const
 const money = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "USD" })
 const yuan = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" })
 const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 2 })
 
-export function ProfitCalculator() {
+export function ProfitCalculator({ mode, active }: { mode: keyof typeof fulfillment, active: boolean }) {
   const [values, setValues] = useState<Partial<Record<Field, string>>>({ units: "1", divisor: "5000" })
   const [calculated, setCalculated] = useState(false)
   const number = (key: Field) => Number(values[key] ?? "")
@@ -60,20 +62,19 @@ export function ProfitCalculator() {
   }
   const valid = input.price > 0 && input.exchange > 0 && input.units >= 1 && input.returns <= input.units
   const volumeWeight = number("length") * number("width") * number("height") / number("divisor")
+  const { delivery, storage } = fulfillment[mode]
+  const deliveryFields = [delivery, ...storage.map(({ key }) => key)]
+  const visibleGroups = [...groups, { label: `${mode} 配送与仓储`, keys: deliveryFields }]
   const results = calculated && valid
-    ? [
-        calculateProfit(input, number("fba"), number("low")),
-        calculateProfit(input, number("fba"), number("peak")),
-        calculateProfit(input, number("fbm"), number("own")),
-      ]
+    ? storage.map(({ key }) => calculateProfit(input, number(delivery), number(key)))
     : []
   const currency = (value: number) => `${money.format(value)} / ${yuan.format(value * input.exchange)}`
   const ratio = (value: number | null) => value === null ? "—" : percent.format(value)
   return (
-    <section className="fx-panel">
-      <h2>FBA / FBM 利润计算器</h2>
+    <section className="fx-panel" hidden={!active}>
+      <h2>{`${mode} 利润计算器`}</h2>
       <p className="fx-note">
-        输入美元售价、人民币成本和汇率，对比亚马逊配送与卖家自配送。费用按填入值估算，可到
+        {`输入美元售价、人民币成本和汇率，测算${mode === "FBA" ? "亚马逊配送" : "卖家自配送"}利润。费用按填入值估算，可到`}
         <a href="https://sell.amazon.com/pricing/estimate" target="_blank" rel="noopener noreferrer">亚马逊官方费用工具 ↗</a>
         核对。平台费用需手动填写，无费用请填 0。
       </p>
@@ -82,7 +83,7 @@ export function ProfitCalculator() {
         setCalculated(true)
       }}
       >
-        {groups.map(({ label, keys }) => (
+        {visibleGroups.map(({ label, keys }) => (
           <div key={label}>
             <h3>{label}</h3>
             <div className="fx-calculator profit-fields">
@@ -107,20 +108,18 @@ export function ProfitCalculator() {
             {label === "商品规格" && Number.isFinite(volumeWeight) && volumeWeight > 0 && <p className="fx-note">{`参考体积重量 ${volumeWeight.toFixed(3)} kg。实际计费重量和配送费按承运商或平台规则核对。`}</p>}
           </div>
         ))}
-        <button type="submit" className="refresh-button">计算并对比</button>
+        <button type="submit" className="refresh-button">计算利润</button>
       </form>
       {calculated && !valid && <p role="alert" className="fx-note">售价和汇率必须大于零，退货数不能超过发货销量。</p>}
       {results.length > 0 && (
         <div aria-live="polite">
-          <h3>利润对比</h3>
+          <h3>利润测算结果</h3>
           <div className="fx-table-wrap">
             <table className="fx-table">
               <thead>
                 <tr>
                   <th scope="col">指标</th>
-                  <th scope="col">FBA · 1–9 月</th>
-                  <th scope="col">FBA · 10–12 月</th>
-                  <th scope="col">FBM 自配送</th>
+                  {storage.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
                 </tr>
               </thead>
               <tbody>
