@@ -41,16 +41,17 @@ const money = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "USD
 const yuan = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" })
 const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 2 })
 
-export function ProfitCalculator({ mode, active }: { mode: keyof typeof fulfillment, active: boolean }) {
+export function ProfitCalculator({ mode, active, referenceRate }: { mode: keyof typeof fulfillment, active: boolean, referenceRate: number | null }) {
   const [values, setValues] = useState<Partial<Record<Field, string>>>({ units: "1", divisor: "5000" })
   const [calculated, setCalculated] = useState(false)
+  const exchange = values.exchange ?? referenceRate?.toFixed(6) ?? ""
   const number = (key: Field) => Number(values[key] ?? "")
   const input = {
     price: number("price"),
     shipping: number("shipping"),
     units: number("units"),
     returns: number("returns"),
-    exchange: number("exchange"),
+    exchange: Number(exchange),
     purchase: number("purchase"),
     inbound: number("inbound"),
     other: number("other"),
@@ -80,6 +81,7 @@ export function ProfitCalculator({ mode, active }: { mode: keyof typeof fulfillm
       </p>
       <form onSubmit={(event) => {
         event.preventDefault()
+        setValues(previous => ({ ...previous, exchange }))
         setCalculated(true)
       }}
       >
@@ -96,12 +98,13 @@ export function ProfitCalculator({ mode, active }: { mode: keyof typeof fulfillm
                     max={key === "returns" ? input.units : ["commission", "advertising", "promotion", "external"].includes(key) ? 100 : undefined}
                     step={["units", "returns"].includes(key) ? 1 : "any"}
                     required={["price", "exchange", "units", "commission", "fba", "low", "peak", "fbm", "own"].includes(key)}
-                    value={values[key] ?? ""}
+                    value={key === "exchange" ? exchange : values[key] ?? ""}
                     onChange={(event) => {
                       setValues({ ...values, [key]: event.target.value })
                       setCalculated(false)
                     }}
                   />
+                  {key === "exchange" && <small>自动带入参考汇率，可改填实际结算汇率。</small>}
                 </label>
               ))}
             </div>

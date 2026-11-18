@@ -27,7 +27,7 @@ export function ExchangeTools() {
   const [to, setTo] = useState("CNY")
   const isProfitSection = section === fbaSection || section === fbmSection
   const bank = useQuery({ queryKey: ["exchange", "bank"], queryFn: () => getExchange<BankQuote[]>("bank"), staleTime: 60000, retry: 1, enabled: !isProfitSection })
-  const reference = useQuery({ queryKey: ["exchange", "reference"], queryFn: () => getExchange<ReferenceRates>("reference"), staleTime: 3600000, retry: 1, enabled: section === sections[1] || section === sections[2] })
+  const reference = useQuery({ queryKey: ["exchange", "reference"], queryFn: () => getExchange<ReferenceRates>("reference"), staleTime: 3600000, retry: 1, enabled: section !== sections[0] })
   const data = reference.data?.data
   const codes = data ? [...commonCurrencies.filter(code => data.rates[code]), ...Object.keys(data.rates).filter(code => !commonCurrencies.includes(code)).sort()] : commonCurrencies
   const validAmount = amount.trim() !== "" && Number.isFinite(Number(amount)) && Number(amount) >= 0
@@ -35,6 +35,9 @@ export function ExchangeTools() {
   const query = search.trim().toLowerCase()
   const active = section === sections[0] ? bank : reference
   const isOldReference = data && Date.now() - Date.parse(data.publishedAt) > 48 * 3600000
+  const usdCny = data && !reference.data?.stale && !isOldReference
+    ? convertCurrency(1, "USD", "CNY", data.rates)
+    : null
   const bankIsOld = bank.data?.data.some(row => new Date(row.publishedAt).toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" }) !== new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" }))
   const pickPair = (code: string, target = "CNY") => {
     setFrom(code)
@@ -74,8 +77,8 @@ export function ExchangeTools() {
           </button>
         ))}
       </div>
-      <ProfitCalculator mode="FBA" active={section === fbaSection} />
-      <ProfitCalculator mode="FBM" active={section === fbmSection} />
+      <ProfitCalculator mode="FBA" active={section === fbaSection} referenceRate={usdCny} />
+      <ProfitCalculator mode="FBM" active={section === fbmSection} referenceRate={usdCny} />
       <div hidden={isProfitSection}>
         <section className="fx-panel">
           <div className="fx-heading">
