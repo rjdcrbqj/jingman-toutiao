@@ -1,0 +1,148 @@
+import { useState } from "react"
+import { calculateProfit } from "@shared/profit"
+
+const fields = {
+  price: "商品售价（USD/件）",
+  shipping: "向买家收取运费（USD/件）",
+  units: "发货销量（件）",
+  returns: "全额退款退货（件）",
+  exchange: "汇率（1 USD 折合人民币）",
+  purchase: "采购成本（人民币/件）",
+  inbound: "头程运费（人民币/件）",
+  other: "其他成本（人民币/件）",
+  commission: "销售佣金（%）",
+  advertising: "站内广告（%）",
+  promotion: "站内促销（%）",
+  external: "站外营销（%）",
+  returnCost: "每笔退货净额外成本（USD）",
+  length: "包装长（cm）",
+  width: "包装宽（cm）",
+  height: "包装高（cm）",
+  weight: "包装实重（kg）",
+  divisor: "体积重量除数（cm³/kg）",
+  fba: "FBA 配送费（USD/件）",
+  low: "1–9 月仓储费（USD/件）",
+  peak: "10–12 月仓储费（USD/件）",
+  fbm: "FBM 自配送费（USD/件）",
+  own: "FBM 自有仓储费（USD/件）",
+}
+type Field = keyof typeof fields
+
+const groups: { label: string, keys: Field[] }[] = [
+  { label: "商品规格", keys: ["length", "width", "height", "weight", "divisor"] },
+  { label: "收入与销量", keys: ["price", "shipping", "units", "exchange"] },
+  { label: "商品与营销成本", keys: ["purchase", "inbound", "other", "commission", "advertising", "promotion", "external", "returns", "returnCost"] },
+  { label: "FBA 配送与仓储", keys: ["fba", "low", "peak"] },
+  { label: "FBM 配送与仓储", keys: ["fbm", "own"] },
+]
+const money = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "USD" })
+const yuan = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" })
+const percent = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 2 })
+
+export function ProfitCalculator() {
+  const [values, setValues] = useState<Partial<Record<Field, string>>>({ units: "1", divisor: "5000" })
+  const [calculated, setCalculated] = useState(false)
+  const number = (key: Field) => Number(values[key] ?? "")
+  const input = {
+    price: number("price"),
+    shipping: number("shipping"),
+    units: number("units"),
+    returns: number("returns"),
+    exchange: number("exchange"),
+    purchase: number("purchase"),
+    inbound: number("inbound"),
+    other: number("other"),
+    commission: number("commission"),
+    advertising: number("advertising"),
+    promotion: number("promotion"),
+    external: number("external"),
+    returnCost: number("returnCost"),
+  }
+  const valid = input.price > 0 && input.exchange > 0 && input.units >= 1 && input.returns <= input.units
+  const volumeWeight = number("length") * number("width") * number("height") / number("divisor")
+  const results = calculated && valid
+    ? [
+        calculateProfit(input, number("fba"), number("low")),
+        calculateProfit(input, number("fba"), number("peak")),
+        calculateProfit(input, number("fbm"), number("own")),
+      ]
+    : []
+  const currency = (value: number) => `${money.format(value)} / ${yuan.format(value * input.exchange)}`
+  const ratio = (value: number | null) => value === null ? "—" : percent.format(value)
+  return (
+    <section className="fx-panel">
+      <h2>FBA / FBM 利润计算器</h2>
+      <p className="fx-note">
+        输入美元售价、人民币成本和汇率，对比亚马逊配送与卖家自配送。费用按填入值估算，可到
+        <a href="https://sell.amazon.com/pricing/estimate" target="_blank" rel="noopener noreferrer">亚马逊官方费用工具 ↗</a>
+        核对。平台费用需手动填写，无费用请填 0。
+      </p>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        setCalculated(true)
+      }}
+      >
+        {groups.map(({ label, keys }) => (
+          <div key={label}>
+            <h3>{label}</h3>
+            <div className="fx-calculator profit-fields">
+              {keys.map(key => (
+                <label className="fx-field" key={key}>
+                  <span>{fields[key]}</span>
+                  <input
+                    type="number"
+                    min={key === "units" || key === "divisor" ? 1 : 0}
+                    max={key === "returns" ? input.units : ["commission", "advertising", "promotion", "external"].includes(key) ? 100 : undefined}
+                    step={["units", "returns"].includes(key) ? 1 : "any"}
+                    required={["price", "exchange", "units", "commission", "fba", "low", "peak", "fbm", "own"].includes(key)}
+                    value={values[key] ?? ""}
+                    onChange={(event) => {
+                      setValues({ ...values, [key]: event.target.value })
+                      setCalculated(false)
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {label === "商品规格" && Number.isFinite(volumeWeight) && volumeWeight > 0 && <p className="fx-note">{`参考体积重量 ${volumeWeight.toFixed(3)} kg。实际计费重量和配送费按承运商或平台规则核对。`}</p>}
+          </div>
+        ))}
+        <button type="submit" className="refresh-button">计算并对比</button>
+      </form>
+      {calculated && !valid && <p role="alert" className="fx-note">售价和汇率必须大于零，退货数不能超过发货销量。</p>}
+      {results.length > 0 && (
+        <div aria-live="polite">
+          <h3>利润对比</h3>
+          <div className="fx-table-wrap">
+            <table className="fx-table">
+              <thead>
+                <tr>
+                  <th scope="col">指标</th>
+                  <th scope="col">FBA · 1–9 月</th>
+                  <th scope="col">FBA · 10–12 月</th>
+                  <th scope="col">FBM 自配送</th>
+                </tr>
+              </thead>
+              <tbody>
+                {([
+                  ["退款后收入", results.map(result => currency(result.revenue))],
+                  ["总成本", results.map(result => currency(result.costs))],
+                  ["净利润", results.map(result => currency(result.profit))],
+                  ["每发货件净利润", results.map(result => currency(result.perUnit))],
+                  ["净利润率", results.map(result => ratio(result.margin))],
+                  ["ROI", results.map(result => ratio(result.roi))],
+                ] as const).map(([label, cells]) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {cells.map((cell, index) => <td key={index}>{cell}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="fx-note">净利润率按退款后收入计算，ROI 按总成本计算。营销按发货商品售价计提。退款订单仍计采购、配送等支出，退货费请填扣除佣金返还以外的额外净成本。税费、附加费可按每件摊入其他成本。</p>
+        </div>
+      )}
+    </section>
+  )
+}
