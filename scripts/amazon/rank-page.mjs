@@ -66,13 +66,18 @@ export function readProductPage(asin) {
   const blocks = [...document.querySelectorAll(".listing-info-list")]
   // The extension separates its visible field labels with layout-generated line breaks.
   // eslint-disable-next-line unicorn/prefer-dom-node-text-content
-  const raw = blocks.length ? blocks.map(node => node.innerText).join("\n") : document.body.innerText
+  const raw = document.body.innerText
+  const labels = new Map(blocks.map((node) => {
+    // eslint-disable-next-line unicorn/prefer-dom-node-text-content
+    const [label, ...values] = node.innerText.split("\n").map(clean).filter(Boolean)
+    return [label?.replace(/[:：]$/, ""), values.join(" ")]
+  }))
   const panelVisible = blocks.length > 0 || (/卖家精灵/.test(raw) && /上架时间|包装重量|包装尺寸|近30天销量/.test(raw))
   if (panelVisible) {
     for (const key of keys) {
       const escaped = key.replaceAll("(", "\\(").replaceAll(")", "\\)")
-      const match = raw.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*[:：]\\s*([^\\n]{1,160})`))
-      const value = clean(match?.[1])
+      const match = raw.match(new RegExp(`(?:^|\\n)[ \\t]*${escaped}[ \\t]*[:：][ \\t]*([^\\n]{1,160})`))
+      const value = labels.get(key) || (key === "销售额" && labels.get("Listing销售额")) || clean(match?.[1])
       if (value && !/^\*+|^--$/.test(value)) sprite[key] = value
     }
   }
