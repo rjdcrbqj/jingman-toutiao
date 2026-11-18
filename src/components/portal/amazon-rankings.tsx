@@ -22,9 +22,143 @@ interface Filter {
 }
 
 const pageSize = 30
-const emptyFilter: Filter = { field: 0, operator: "contains", value: "" }
 const labels: Record<Board, string> = { best: "家居全层级畅销榜", new: "家居新品榜 Top 100" }
 const endpoint = "/api/amazon-rankings"
+
+const quickFields = [
+  { name: "完整类目路径", label: "产品类目", kind: "category" },
+  { name: "美元价格", label: "价格（USD）", kind: "range", step: "0.01" },
+  { name: "评分（满分5）", label: "最低评分", kind: "number", step: "0.1", limit: 5, hint: "如 4.3" },
+  { name: "评价数", label: "最少评价数", kind: "number", step: "1", hint: "如 500" },
+  { name: "上架日期（见核对状态）", label: "上架日期起", kind: "date" },
+  { name: "FBA尺寸档位", label: "FBA 尺寸档位", kind: "size" },
+] as const
+
+const sizeOptions = [
+  ["standard", "大号标准及以下"],
+  ["small", "小号标准"],
+  ["large", "大号标准"],
+  ["oversize", "超出大号标准"],
+  ["unknown", "暂无档位"],
+] as const
+
+function fieldGroup(name: string) {
+  if (name.startsWith("COSMO")) return "COSMO 语义"
+  if (/卖家精灵|插件|估算|购买量/.test(name)) return "卖家精灵"
+  if (/尺寸|重量|包装|FBA/.test(name)) return "尺寸与包装"
+  if (/初筛|画像|线索|排除/.test(name)) return "选品标签"
+  if (/来源|核对|详情页|采集时间|链接|官网榜单|类目ID/.test(name)) return "来源与核验"
+  return "商品与排名"
+}
+
+function hasValueOptions(name: string) {
+  return /^(?:带电|带磁|医疗用途|婴幼儿|孕妇|宠物|季节款|通用款|节日款|复购款|开发)初筛$/.test(name) || name === "尺寸门槛" || name === "FBA尺寸档位"
+}
+
+function FieldPicker({ columns, close, choose }: { columns: string[], close: () => void, choose: (field: number) => void }) {
+  const [search, setSearch] = useState("")
+  const groups = new Map<string, { label: string, index: number }[]>()
+  columns.forEach((label, index) => {
+    if (!label.toLowerCase().includes(search.trim().toLowerCase())) return
+    const group = fieldGroup(label)
+    const matches = groups.get(group) ?? []
+    groups.set(group, [...matches, { label, index }])
+  })
+  const ordered = ["商品与排名", "尺寸与包装", "选品标签", "COSMO 语义", "卖家精灵", "来源与核验"]
+
+  return (
+    <dialog
+      className="amazon-detail amazon-field-picker portal-panel"
+      aria-labelledby="amazon-field-heading"
+      onClose={close}
+      ref={(element) => {
+        if (element && !element.open) {
+          element.showModal()
+          element.querySelector("input")?.focus()
+        }
+      }}
+    >
+      <div className="amazon-toolbar">
+        <h2 id="amazon-field-heading">选择筛选字段</h2>
+        <form method="dialog"><button type="submit" className="refresh-button">关闭</button></form>
+      </div>
+      <div className="amazon-toolbar amazon-field-search">
+        <input type="search" aria-label="搜索筛选字段" placeholder="搜索字段，如 包装、带磁、COSMO" value={search} onChange={event => setSearch(event.target.value)} />
+      </div>
+      {groups.size === 0 && <p>没有找到匹配的字段。</p>}
+      {ordered.map((group) => {
+        const fields = groups.get(group)
+        if (!fields) return null
+        return (
+          <section key={group} className="amazon-field-group">
+            <h3>{group}</h3>
+            <div>
+              {fields.map(({ label, index }) => <button type="button" className="refresh-button" key={index} onClick={() => choose(index)}>{label}</button>)}
+            </div>
+          </section>
+        )
+      })}
+    </dialog>
+  )
+}
+
+function QuickFilters({ columns, rows, values, update }: { columns: string[], rows: Value[][], values: Filter[], update: (filter: Filter) => void }) {
+  const categories = new Set<string>()
+  for (const row of rows) {
+    const category = String(row[0] ?? "").split(" → ").slice(0, 2)
+    if (category.length > 1) categories.add(category.join(" → "))
+  }
+
+  return (
+    <div className="amazon-quick-filters" role="group" aria-label="常用筛选">
+      {quickFields.map((item) => {
+        const field = columns.indexOf(item.name)
+        if (field === -1 || (item.kind === "category" && !categories.size)) return null
+        const value = (operator: string) => values.find(filter => filter.field === field && filter.operator === operator)?.value ?? ""
+        const input = (operator: string, label: string, type: string, placeholder?: string) => (
+          <input
+            aria-label={label}
+            type={type}
+            value={value(operator)}
+            placeholder={placeholder}
+            min={type === "number" ? 0 : undefined}
+            max={"limit" in item ? item.limit : undefined}
+            step={"step" in item ? item.step : undefined}
+            onChange={event => update({ field, operator, value: event.target.value })}
+          />
+        )
+        return (
+          <div key={item.name} className="amazon-quick-field">
+            <span>{item.label}</span>
+            {item.kind === "category"
+              ? (
+                  <select aria-label={item.label} value={value("category")} onChange={event => update({ field, operator: "category", value: event.target.value })}>
+                    <option value="">全部类目</option>
+                    {[...categories].sort().map(path => <option key={path} value={path}>{path.split(" → ").at(-1)}</option>)}
+                  </select>
+                )
+              : item.kind === "size"
+                ? (
+                    <select aria-label={item.label} value={value("size")} onChange={event => update({ field, operator: "size", value: event.target.value })}>
+                      <option value="">任何档位</option>
+                      {sizeOptions.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                    </select>
+                  )
+                : item.kind === "range"
+                  ? (
+                      <div className="amazon-price-range">
+                        {input("min", "最低价格", "number", "最低")}
+                        <span aria-hidden="true">–</span>
+                        {input("max", "最高价格", "number", "最高")}
+                      </div>
+                    )
+                  : item.kind === "date" ? input("min", item.label, "date") : input("min", item.label, "number", item.hint)}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 function sourceUrl(value: Value) {
   try {
@@ -39,8 +173,18 @@ function matches(actual: Value, { value, operator }: Filter) {
   if (operator === "empty") return actual == null || actual === ""
   const target = value.trim().toLowerCase()
   if (!target) return true
+  if (operator === "size") {
+    if (actual == null || actual === "") return target === "unknown"
+    const small = String(actual) === "小号标准"
+    const large = String(actual) === "大号标准"
+    if (target === "standard") return small || large
+    if (target === "small") return small
+    if (target === "large") return large
+    return target === "oversize" && /^(?:超过|超出)大号标准$/.test(String(actual))
+  }
   if (actual == null || actual === "") return false
   const normalized = String(actual).toLowerCase()
+  if (operator === "category") return normalized === target || normalized.startsWith(`${target} → `)
   if (operator === "contains") return normalized.includes(target)
   if (operator === "equals") return normalized === target || (normalized.startsWith(`${target}t`) && /^\d{4}-\d{2}-\d{2}$/.test(target))
   if (typeof actual === "number") return Number.isFinite(Number(target)) && (operator === "min" ? actual >= Number(target) : actual <= Number(target))
@@ -57,6 +201,9 @@ export function AmazonRankings() {
   const [retry, setRetry] = useState(0)
   const [query, setQuery] = useState("")
   const [filters, setFilters] = useState<Filter[]>([])
+  const [quick, setQuick] = useState<Filter[]>([])
+  const [picker, setPicker] = useState<number>()
+  const activeCount = filters.filter(filter => filter.operator === "empty" || filter.value.trim()).length + quick.length
   const [page, setPage] = useState(0)
   const [detail, setDetail] = useState<Value[]>()
   const snapshot = snapshots?.find(item => item.id === selected)
@@ -98,9 +245,19 @@ export function AmazonRankings() {
   const visible = useMemo(() => {
     const search = query.trim().toLowerCase()
     return data?.rows.filter(row => (!search || [row[0], row[2], row[3]].some(value => String(value ?? "").toLowerCase().includes(search)))
+      && quick.every(filter => matches(row[filter.field], filter))
       && filters.every(filter => matches(row[filter.field], filter))) ?? []
-  }, [data, filters, query])
+  }, [data, filters, query, quick])
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
+  const valueOptions = useMemo(() => {
+    const options = new Map<number, string[]>()
+    data?.columns.forEach((column, index) => {
+      if (!hasValueOptions(column)) return
+      const values = new Set(data.rows.map(row => String(row[index] ?? "")).filter(Boolean))
+      options.set(index, [...values].sort())
+    })
+    return options
+  }, [data])
 
   function switchBoard(next: Board, id: string) {
     if (next === board && id === selected) return
@@ -110,6 +267,8 @@ export function AmazonRankings() {
     setError("")
     setPage(0)
     setFilters([])
+    setQuick([])
+    setPicker(undefined)
     setQuery("")
     setDetail(undefined)
   }
@@ -117,6 +276,32 @@ export function AmazonRankings() {
   function updateFilter(index: number, change: Partial<Filter>) {
     setPage(0)
     setFilters(filters.map((filter, key) => key === index ? { ...filter, ...change } : filter))
+  }
+
+  function updateQuick(filter: Filter) {
+    setPage(0)
+    setQuick((values) => {
+      const rest = values.filter(item => item.field !== filter.field || item.operator !== filter.operator)
+      return filter.value ? [...rest, filter] : rest
+    })
+  }
+
+  function selectField(field: number) {
+    if (picker === undefined) return
+    const column = data?.columns[field] ?? ""
+    const ordered = column.startsWith("上架日期（") || data?.rows.some(row => typeof row[field] === "number")
+    const operator = valueOptions.has(field) ? "equals" : ordered ? "min" : "contains"
+    const filter = { field, operator, value: "" }
+    setFilters(values => picker < 0 ? [...values, filter] : values.map((item, index) => index === picker ? filter : item))
+    setPage(0)
+    setPicker(undefined)
+  }
+
+  function clearFilters() {
+    setFilters([])
+    setQuick([])
+    setQuery("")
+    setPage(0)
   }
 
   return (
@@ -153,16 +338,11 @@ export function AmazonRankings() {
           )}
         </div>
         {data && (
-          <details className="amazon-filters">
-            <summary>
-              组合筛选
-              {filters.length ? `（${filters.length} 条）` : ""}
-            </summary>
+          <>
+            <QuickFilters columns={data.columns} rows={data.rows} values={quick} update={updateQuick} />
             {filters.map((filter, index) => (
-              <div className="amazon-toolbar" key={index}>
-                <select aria-label={`筛选字段 ${index + 1}`} value={filter.field} onChange={event => updateFilter(index, { field: Number(event.target.value) })}>
-                  {data.columns.map((column, key) => <option key={key} value={key}>{column}</option>)}
-                </select>
+              <div className="amazon-toolbar amazon-filter-row" key={index}>
+                <button aria-label={`更换筛选字段 ${index + 1}`} className="refresh-button" type="button" onClick={() => setPicker(index)}>{data.columns[filter.field]}</button>
                 <select aria-label={`匹配方式 ${index + 1}`} value={filter.operator} onChange={event => updateFilter(index, { operator: event.target.value })}>
                   <option value="contains">包含</option>
                   <option value="equals">等于</option>
@@ -170,7 +350,23 @@ export function AmazonRankings() {
                   <option value="max">小于等于</option>
                   <option value="empty">为空</option>
                 </select>
-                {filter.operator !== "empty" && <input aria-label={`筛选值 ${index + 1}`} placeholder="数值、文字或 YYYY-MM-DD" value={filter.value} onChange={event => updateFilter(index, { value: event.target.value })} />}
+                {filter.operator === "equals" && valueOptions.has(filter.field)
+                  ? (
+                      <select aria-label={`筛选值 ${index + 1}`} value={filter.value} onChange={event => updateFilter(index, { value: event.target.value })}>
+                        <option value="">请选择</option>
+                        {valueOptions.get(filter.field)?.map(value => <option key={value} value={value}>{value}</option>)}
+                      </select>
+                    )
+                  : filter.operator !== "empty" && (
+                    <input
+                      aria-label={`筛选值 ${index + 1}`}
+                      placeholder="输入筛选值"
+                      value={filter.value}
+                      type={data.columns[filter.field]?.startsWith("上架日期（") && filter.operator !== "contains" ? "date" : "text"}
+                      inputMode={data.rows.some(row => typeof row[filter.field] === "number") && (filter.operator === "min" || filter.operator === "max") ? "decimal" : undefined}
+                      onChange={event => updateFilter(index, { value: event.target.value })}
+                    />
+                  )}
                 <button
                   className="refresh-button"
                   type="button"
@@ -183,25 +379,15 @@ export function AmazonRankings() {
                 </button>
               </div>
             ))}
-            <div className="amazon-toolbar">
-              <button className="refresh-button" type="button" onClick={() => setFilters([...filters, { ...emptyFilter }])}>添加条件</button>
-              {filters.length > 0 && (
-                <button
-                  className="refresh-button"
-                  type="button"
-                  onClick={() => {
-                    setFilters([])
-                    setPage(0)
-                  }}
-                >
-                  清空条件
-                </button>
-              )}
+            <div className="amazon-toolbar amazon-filter-actions">
+              <button className="refresh-button" type="button" onClick={() => setPicker(-1)}>添加高级条件</button>
+              {(activeCount > 0 || filters.length > 0 || query) && <button className="refresh-button" type="button" onClick={clearFilters}>清空筛选</button>}
             </div>
-          </details>
+          </>
         )}
         <p role="status">
           {data ? `显示 ${visible.length.toLocaleString("zh-CN")} / ${data.rows.length.toLocaleString("zh-CN")} 条排名` : ""}
+          {activeCount ? ` · ${activeCount} 条筛选条件` : ""}
           {snapshot?.issues ? ` · 本次有 ${snapshot.issues} 个类目需复核` : ""}
         </p>
       </section>
@@ -265,6 +451,7 @@ export function AmazonRankings() {
           </nav>
         </section>
       )}
+      {picker !== undefined && data && <FieldPicker columns={data.columns} close={() => setPicker(undefined)} choose={selectField} />}
       {detail && data && <RankingDetail columns={data.columns} row={detail} close={() => setDetail(undefined)} />}
     </main>
   )
