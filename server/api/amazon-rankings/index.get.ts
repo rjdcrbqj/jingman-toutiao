@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   if (id === undefined && file === undefined) {
     setHeader(event, "Cache-Control", "no-store")
     const snapshots = await db.prepare(
-      "SELECT * FROM amazon_rankings_snapshots WHERE collected = (SELECT MAX(s2.collected) FROM amazon_rankings_snapshots s2 WHERE s2.day = amazon_rankings_snapshots.day) ORDER BY day DESC, id DESC LIMIT 14",
+      "SELECT * FROM amazon_rankings_snapshots WHERE id = (SELECT s2.id FROM amazon_rankings_snapshots s2 WHERE s2.day = amazon_rankings_snapshots.day ORDER BY s2.collected DESC, s2.id DESC LIMIT 1) ORDER BY day DESC",
     ).all() as Snapshot[]
     return snapshots
   }

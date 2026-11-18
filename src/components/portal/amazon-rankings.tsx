@@ -15,6 +15,12 @@ interface Snapshot {
   new_count: number
   issues: number
 }
+interface StorageStatus {
+  usedBytes: number
+  limitBytes: number
+  warningPercent: number
+  warning: boolean
+}
 interface Filter {
   field: number
   operator: string
@@ -194,6 +200,7 @@ function matches(actual: Value, { value, operator }: Filter) {
 
 export function AmazonRankings() {
   const [snapshots, setSnapshots] = useState<Snapshot[]>()
+  const [storage, setStorage] = useState<StorageStatus>()
   const [selected, setSelected] = useState("")
   const [board, setBoard] = useState<Board>("best")
   const [data, setData] = useState<BoardData>()
@@ -213,6 +220,11 @@ export function AmazonRankings() {
 
   useEffect(() => {
     const controller = new AbortController()
+    fetch(`${endpoint}/storage`, { signal: controller.signal })
+      .then(async (response) => {
+        if (response.ok) setStorage(await response.json() as StorageStatus)
+      })
+      .catch(() => { /* History remains available when capacity could not be read. */ })
     fetch(endpoint, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Snapshot list request failed")
@@ -336,6 +348,13 @@ export function AmazonRankings() {
         {(Object.keys(labels) as Board[]).map(key => <button key={key} type="button" className={key === board ? "active" : ""} aria-pressed={board === key} onClick={() => switchBoard(key, selected)}>{labels[key]}</button>)}
       </div>
       <section className="portal-panel amazon-controls" aria-label="榜单筛选">
+        {storage && (
+          <div className={storage.warning ? "amazon-storage amazon-storage-warning" : "amazon-storage"} role={storage.warning ? "alert" : undefined}>
+            {storage.warning ? `存储已达 ${storage.warningPercent}%，请安排扩容或迁移历史榜单。` : "榜单历史长期保留"}
+            {" · "}
+            {`已用 ${(storage.usedBytes / 1_000_000).toFixed(1)} / ${storage.limitBytes / 1_000_000} MB（${Math.floor(storage.usedBytes / storage.limitBytes * 1000) / 10}%）`}
+          </div>
+        )}
         <div className="amazon-toolbar">
           <label>
             榜单日期

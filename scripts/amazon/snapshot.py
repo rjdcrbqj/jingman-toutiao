@@ -84,7 +84,6 @@ def main():
                 chunk = data[offset:offset + width].hex()
                 output.write(f"INSERT OR IGNORE INTO amazon_rankings_parts VALUES "
                              f"('{snapshot}','{name}',{part},X'{chunk}');\n")
-        output.write(f"DELETE FROM amazon_rankings_snapshots WHERE day < date('{args.day}', '-13 days');\n")
     print(json.dumps({"id": snapshot, "day": str(args.day), "counts": counts, "issues": args.issues,
                       "sizes": {name: len(value) for name, value in assets.items()}}))
 

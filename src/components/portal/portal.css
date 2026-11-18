@@ -441,6 +441,8 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .amazon-back { align-self: start; color: var(--portal-muted); }
 .amazon-controls { display: grid; gap: 12px; padding: 14px 16px; }
 .amazon-controls p { margin: 0; color: var(--portal-muted); }
+.amazon-storage { color: var(--portal-muted); font-size: 13px; }
+.amazon-storage-warning { color: var(--portal-accent); font-weight: 600; }
 .amazon-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .amazon-toolbar label { display: grid; gap: 4px; font-size: 13px; }
 .amazon-toolbar input, .amazon-toolbar select {

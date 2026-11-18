@@ -37,6 +37,7 @@ const run = join(logs, new Date().toISOString().replace(/[:.]/g, "-"))
 mkdirSync(run)
 const log = openSync(join(run, "run.log"), "a")
 const state = join(config.directory, "latest.json")
+const wrangler = join(root, "node_modules/wrangler/bin/wrangler.js")
 const env = { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONPATH: config.pythonLibraries }
 const options = { cwd: root, env, windowsHide: true, stdio: ["ignore", log, log] }
 function report(value) {
@@ -47,6 +48,29 @@ function execute(program, args, capture = false, timeout = 0) {
   if (result.error) throw result.error
   if (result.status !== 0) throw new Error(`${program} exited with ${result.status}`)
   return result.stdout
+}
+
+function checkStorage() {
+  try {
+    const limits = JSON.parse(readFileSync(join(root, "shared/amazon-rankings-storage.json"), "utf8"))
+    const usage = JSON.parse(execute(process.execPath, [wrangler, "d1", "info", "NEWSNOW_DB", "--json"], true, 30_000))
+    const bytes = usage.database_size
+    if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error("D1 did not report its size")
+    const marker = join(config.directory, "storage-warning-acknowledged")
+    report(`Database storage: ${bytes} / ${limits.limitBytes} bytes`)
+    if (bytes * 100 < limits.limitBytes * limits.warningPercent) {
+      rmSync(marker, { force: true })
+      return
+    }
+    if (existsSync(marker)) return
+
+    const message = `京漫头条榜单存储已达 ${limits.warningPercent}%。当前已用 ${Math.round(bytes / 1_000_000)} / ${limits.limitBytes / 1_000_000} MB，请安排扩容或迁移历史榜单。`
+    const popup = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$popup = New-Object -ComObject WScript.Shell; if ($popup.Popup($env:JINGMAN_STORAGE_NOTICE, 45, \"京漫头条 · 榜单存储\", 48) -ne 1) { exit 1 }"], { ...options, env: { ...env, JINGMAN_STORAGE_NOTICE: message }, timeout: 55_000 })
+    report(`Storage threshold reached: ${bytes} bytes. Notification acknowledged: ${popup.status === 0}`)
+    if (popup.status === 0) writeFileSync(marker, new Date().toISOString())
+  } catch (error) {
+    report(`Storage check failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 try {
@@ -70,7 +94,7 @@ try {
     report(JSON.stringify(output))
     const databaseArgs = ["d1", "execute", "NEWSNOW_DB", "--remote", "--file", sql, "--yes"]
     if (trial) databaseArgs.push("--env", "preview")
-    execute(process.execPath, [join(root, "node_modules/wrangler/bin/wrangler.js"), ...databaseArgs], false, 6 * 60_000)
+    execute(process.execPath, [wrangler, ...databaseArgs], false, 6 * 60_000)
     if (!trial) {
       const next = `${state}.tmp`
       writeFileSync(next, JSON.stringify({ best, new: releases, published: day }))
@@ -79,6 +103,7 @@ try {
     rmSync(sql)
     report(`Published ${output.id} (${trial ? "preview" : "production"})`)
   }
+  if (!trial) checkStorage()
 } catch (error) {
   report(error.stack ?? String(error))
   console.error(`Amazon daily update failed. Log: ${join(run, "run.log")}`)
