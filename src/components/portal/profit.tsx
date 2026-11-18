@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { calculateProfit } from "@shared/profit"
+import { ProfitHistory } from "./profit-history"
 
 const fields = {
   price: "商品售价（USD/件）",
@@ -27,6 +28,8 @@ const fields = {
   own: "FBM 自有仓储费（USD/件）",
 }
 type Field = keyof typeof fields
+const requiredFields: Field[] = ["price", "exchange", "units", "commission", "fba", "low", "peak", "fbm", "own"]
+const percentageFields: Field[] = ["commission", "advertising", "promotion", "external"]
 
 const groups: { label: string, keys: Field[] }[] = [
   { label: "商品规格", keys: ["length", "width", "height", "weight", "divisor"] },
@@ -71,6 +74,26 @@ export function ProfitCalculator({ mode, active, referenceRate }: { mode: keyof 
     : []
   const currency = (value: number) => `${money.format(value)} / ${yuan.format(value * input.exchange)}`
   const ratio = (value: number | null) => value === null ? "—" : percent.format(value)
+  function restore(record: unknown) {
+    const saved = record as { version?: unknown, mode?: unknown, values?: Record<string, unknown> } | null
+    const invalid = () => new Error("这条测算记录的格式无效，无法恢复")
+    if (saved?.version !== 1 || saved.mode !== mode || !saved.values || Array.isArray(saved.values)) throw invalid()
+    const restored: Partial<Record<Field, string>> = {}
+    for (const key of visibleGroups.flatMap(group => group.keys)) {
+      const value = saved.values[key]
+      if (!requiredFields.includes(key) && (value === undefined || value === "")) continue
+      if (typeof value !== "string" || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0) throw invalid()
+      if (percentageFields.includes(key) && Number(value) > 100) throw invalid()
+      restored[key] = value
+    }
+    if (Number(restored.price) <= 0 || Number(restored.exchange) <= 0 || !Number.isSafeInteger(Number(restored.units))
+      || Number(restored.units) < 1 || !Number.isSafeInteger(Number(restored.returns ?? 0))
+      || Number(restored.returns ?? 0) > Number(restored.units) || Number(restored.divisor ?? 1) < 1) {
+      throw invalid()
+    }
+    setValues(restored)
+    setCalculated(true)
+  }
   return (
     <section className="fx-panel" hidden={!active}>
       <h2>{`${mode} 利润计算器`}</h2>
@@ -95,9 +118,9 @@ export function ProfitCalculator({ mode, active, referenceRate }: { mode: keyof 
                   <input
                     type="number"
                     min={key === "units" || key === "divisor" ? 1 : 0}
-                    max={key === "returns" ? input.units : ["commission", "advertising", "promotion", "external"].includes(key) ? 100 : undefined}
+                    max={key === "returns" ? input.units : percentageFields.includes(key) ? 100 : undefined}
                     step={["units", "returns"].includes(key) ? 1 : "any"}
-                    required={["price", "exchange", "units", "commission", "fba", "low", "peak", "fbm", "own"].includes(key)}
+                    required={requiredFields.includes(key)}
                     value={key === "exchange" ? exchange : values[key] ?? ""}
                     onChange={(event) => {
                       setValues({ ...values, [key]: event.target.value })
@@ -145,6 +168,7 @@ export function ProfitCalculator({ mode, active, referenceRate }: { mode: keyof 
           <p className="fx-note">净利润率按退款后收入计算，ROI 按总成本计算。营销按发货商品售价计提。退款订单仍计采购、配送等支出，退货费请填扣除佣金返还以外的额外净成本。税费、附加费可按每件摊入其他成本。</p>
         </div>
       )}
+      {active && <ProfitHistory mode={mode} snapshot={results.length ? { version: 1, mode, values: { ...values, exchange }, results } : null} restore={restore} />}
     </section>
   )
 }
