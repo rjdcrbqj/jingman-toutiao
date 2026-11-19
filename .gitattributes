@@ -4,3 +4,5 @@
 server/glob.d.ts text eol=lf
 shared/pinyin.json text eol=lf
 shared/sources.json text eol=lf
+shared/updated-sources.ts text eol=lf
+src/routeTree.gen.ts text eol=lf
