@@ -23,14 +23,14 @@ export function PortalDialog({ kind, close, followed, toggleFollow, select, allo
     >
       <div className="dialog-body">
         <div className="panel-heading">
-          <h2 id="dialog-title">{kind === "sources" ? "信息来源" : "关于京漫头条"}</h2>
+          <h2 id="dialog-title">{kind === "sources" ? "信息来源" : "关于京漫跨境沙龙"}</h2>
           <button type="button" className="icon-button" aria-label="关闭" onClick={close} autoFocus><span className="i-ph:x" /></button>
         </div>
         {kind === "about"
           ? (
               <div className="about-copy">
                 <p className="about-tagline">看见正在发生的事</p>
-                <p>京漫头条汇集各平台的热门资讯与实时动态，为你提供清晰、便捷的阅读入口。点击资讯标题，即可前往原平台阅读完整内容。</p>
+                <p>京漫跨境沙龙汇集各平台的热门资讯与实时动态，为你提供清晰、便捷的阅读入口。点击资讯标题，即可前往原平台阅读完整内容。</p>
                 <p>资讯的标题、排名与更新时间由各信息来源提供，可能存在延迟；暂时无法更新的来源会显示状态。</p>
                 <AccountPrivacy />
                 <p>

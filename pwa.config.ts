@@ -7,8 +7,8 @@ const pwaOption: Partial<VitePWAOptions> = {
   includeAssets: ["icon.svg", "apple-touch-icon.png"],
   filename: "swx.js",
   manifest: {
-    name: "京漫头条",
-    short_name: "京漫头条",
+    name: "京漫跨境沙龙",
+    short_name: "京漫跨境沙龙",
     description: "汇集跨境电商资讯、政策动态和开店实用工具",
     theme_color: "#101417",
     background_color: "#101417",

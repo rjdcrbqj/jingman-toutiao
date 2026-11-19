@@ -71,7 +71,7 @@ export function ProfitHistory({ mode, snapshot, restore }: {
     <section>
       <h3>Google Drive 测算历史</h3>
       <p className="fx-note">
-        记录保存在 Google Drive 的京漫头条专用目录。用同一个 Google 账号授权，可在其他设备恢复。
+        记录保存在 Google Drive 的京漫跨境沙龙专用目录。用同一个 Google 账号授权，可在其他设备恢复。
         <a href="/profit-drive-privacy.html" target="_blank" rel="noopener noreferrer">Google Drive 隐私说明 ↗</a>
       </p>
       <div className="fx-search">

@@ -84,7 +84,7 @@ export function AccountDialog() {
     if (visible) ref.current?.showModal()
   }, [visible])
   if (!visible) return null
-  const title = account.user ? account.dialog === "history" ? "阅读记录" : "我的账号" : "登录京漫头条"
+  const title = account.user ? account.dialog === "history" ? "阅读记录" : "我的账号" : "登录京漫跨境沙龙"
   return (
     <dialog
       ref={ref}

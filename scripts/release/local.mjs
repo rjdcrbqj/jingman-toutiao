@@ -103,8 +103,8 @@ async function backup(sha, version, dir, artifact) {
   const manifestFile = join(dir, "manifest.json")
   const notes = join(dir, "notes.md")
   await jsonFile(manifestFile, manifest)
-  await writeFile(notes, `京漫头条逐版备份\n\n源码：${sha}\n类型：${manifest.kind}\n\n源码和构建包不含数据库；私密运行配置另在Cloudflare管理。\n`)
-  await git("tag", "-a", version, sha, "-m", `京漫头条版本 ${version}`)
+  await writeFile(notes, `京漫跨境沙龙逐版备份\n\n源码：${sha}\n类型：${manifest.kind}\n\n源码和构建包不含数据库；私密运行配置另在Cloudflare管理。\n`)
+  await git("tag", "-a", version, sha, "-m", `京漫跨境沙龙版本 ${version}`)
   await git("-c", "http.version=HTTP/1.1", "push", config.remote, `refs/tags/${version}`)
   if (!(await git("ls-remote", config.remote, `refs/tags/${version}^{}`)).startsWith(sha))
     throw new Error("远端版本校验失败，已停止")
@@ -172,7 +172,7 @@ async function smoke(d, asset) {
   for (let i = 0; i < 6; i++) {
     try {
       const html = await (await get("/")).text()
-      if (!html.includes("京漫头条") || !html.includes(asset)) throw new Error("页面版本或品牌不匹配")
+      if (!html.includes("京漫跨境沙龙") || !html.includes(asset)) throw new Error("页面版本或品牌不匹配")
       await get(asset)
       const conf = await (await get("/api/account/config")).json()
       if (!conf.methods || (d.environment === "production" && conf.enabled !== config.productionAccountEnabled))
@@ -220,7 +220,7 @@ async function chooseRollback() {
   const target = choices[Number(value) - 1]
   await rollback(target.id)
   const html = await (await fetch(config.productionURL, { signal: AbortSignal.timeout(25000) })).text()
-  if (!html.includes("京漫头条")) throw new Error("版本已恢复，页面检查失败，请检查Cloudflare")
+  if (!html.includes("京漫跨境沙龙") && !html.includes("京漫头条")) throw new Error("版本已恢复，页面检查失败，请检查Cloudflare")
   await jsonFile(join(storage, `rollback-${stamp()}.json`), { before: current.id, restored: target.id, createdAt: new Date().toISOString() })
 }
 async function treeDigest(dir) {
