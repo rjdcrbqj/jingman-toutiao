@@ -1,3 +1,32 @@
+import { setTimeout as delay } from "node:timers/promises"
+
+export async function waitForProductDetails(page, asin, timeout = 20_000) {
+  const start = Date.now()
+  let detail
+  while (true) {
+    const current = await page.evaluate(readProductPage, asin)
+    if (current.status === "ASIN 变体跳转") return current
+    if (current.status === "匹配") {
+      detail = {
+        ...current,
+        fields: { ...detail?.fields, ...current.fields },
+        sprite: { ...detail?.sprite, ...current.sprite },
+        bullets: current.bullets.length ? current.bullets : detail?.bullets ?? [],
+      }
+      const { fields, sprite } = detail
+      if ((fields["date first available"] || sprite.上架时间)
+        && (fields["package dimensions"] || fields["item package dimensions"] || sprite.包装尺寸)
+        && (fields["package weight"] || fields["item package weight"] || sprite.包装重量)) {
+        break
+      }
+    }
+    const remaining = timeout - (Date.now() - start)
+    if (remaining <= 0) return { ...(detail ?? current), detailWaitMs: Date.now() - start, detailTimedOut: true }
+    await delay(Math.min(750, remaining))
+  }
+  return { ...detail, detailWaitMs: Date.now() - start, detailTimedOut: false }
+}
+
 export async function readRankPage(options) {
   const clean = value => value?.replace(/\s+/g, " ").trim() ?? ""
   function products(doc, max) {

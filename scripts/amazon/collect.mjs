@@ -121,12 +121,7 @@ async function details(releases, best) {
       let detail
       try {
         await p.goto(`https://www.amazon.com/dp/${asin}`, { waitUntil: "domcontentloaded", timeout: 16000 })
-        for (let attempt = 0; attempt < 8; attempt++) {
-          detail = await p.evaluate(collector.readProductPage, asin)
-          if (detail.status === "ASIN 变体跳转") break
-          if (detail.status === "匹配" && detail.sprite?.上架时间 && detail.sprite?.包装尺寸 && detail.sprite?.包装重量) break
-          await sleep(500)
-        }
+        detail = await collector.waitForProductDetails(p, asin, Math.max(0, Math.min(20_000, deadline - Date.now())))
       } catch (error) {
         detail = { status: String(error).slice(0, 120) }
       }
