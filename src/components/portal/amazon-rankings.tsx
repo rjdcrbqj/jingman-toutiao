@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { useEffect, useMemo, useState } from "react"
+import { matchesFulfillment } from "@shared/amazon-fulfillment"
 
 type Board = "best" | "new"
 type Value = string | number | null
@@ -38,6 +39,7 @@ const quickFields = [
   { name: "评价数", label: "最少评价数", kind: "number", step: "1", hint: "如 500" },
   { name: "上架日期（见核对状态）", label: "上架日期起", kind: "date" },
   { name: "FBA尺寸档位", label: "FBA 尺寸档位", kind: "size" },
+  { name: "配送方式（插件）", label: "配送方式", kind: "fulfillment" },
 ] as const
 
 const sizeOptions = [
@@ -46,6 +48,12 @@ const sizeOptions = [
   ["large", "大号标准"],
   ["oversize", "超出大号标准"],
   ["unknown", "暂无档位"],
+] as const
+
+const fulfillmentOptions = [
+  ["fba", "FBA"],
+  ["fbm", "FBM"],
+  ["amz", "亚马逊自营"],
 ] as const
 
 function fieldGroup(name: string) {
@@ -143,11 +151,11 @@ function QuickFilters({ columns, rows, values, update }: { columns: string[], ro
                     {[...categories].sort().map(path => <option key={path} value={path}>{path.split(" → ").at(-1)}</option>)}
                   </select>
                 )
-              : item.kind === "size"
+              : item.kind === "size" || item.kind === "fulfillment"
                 ? (
-                    <select aria-label={item.label} value={value("size")} onChange={event => update({ field, operator: "size", value: event.target.value })}>
-                      <option value="">任何档位</option>
-                      {sizeOptions.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                    <select aria-label={item.label} value={value(item.kind)} onChange={event => update({ field, operator: item.kind, value: event.target.value })}>
+                      <option value="">{item.kind === "size" ? "任何档位" : "全部配送方式"}</option>
+                      {(item.kind === "size" ? sizeOptions : fulfillmentOptions).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   )
                 : item.kind === "range"
@@ -179,6 +187,7 @@ function matches(actual: Value, { value, operator }: Filter) {
   if (operator === "empty") return actual == null || actual === ""
   const target = value.trim().toLowerCase()
   if (!target) return true
+  if (operator === "fulfillment") return matchesFulfillment(actual, target)
   if (operator === "size") {
     if (actual == null || actual === "") return target === "unknown"
     const small = String(actual) === "小号标准"
