@@ -303,7 +303,7 @@ async function main() {
           if (await git("diff", "--ignore-space-at-eol", "--exit-code").then(() => true, () => false)) {
             // diff-files includes stat/line-ending dirtiness that diff --name-only omits.
             const changed = (await git("diff-files", "--name-only")).split(/\r?\n/).filter(Boolean)
-            if (changed.length && changed.every(f => ["shared/pinyin.json", "shared/sources.json"].includes(f)))
+            if (changed.length && changed.every(f => ["shared/pinyin.json", "shared/sources.json", "shared/updated-sources.ts", "src/routeTree.gen.ts"].includes(f)))
               await git("restore", "--", ...changed)
           }
           await clean(sha)
