@@ -6,3 +6,17 @@
 - 每日入口是 `node scripts/amazon/daily.mjs <本机config.json>`，`--preview` 使用预览库。配置记录 Python、ego、本机数据路径和两份起始 Excel 路径，运行使用 Wrangler 现有登录。任务设置在「任务计划程序」的 `Jingman Amazon Daily Rankings`。
 - 榜单和详情从 ego 的 Amazon 会话读取，四路榜单请求和最多两页详情按阶段串行执行。商品字段优先使用 Amazon，同 ASIN 的卖家精灵面板用来补查。已有资料保留原来源，缺失留空。三级类目覆盖明显下降或图片覆盖低于 95% 时保留最近成功发布的两份文件。每日原始证据和日志保存在 `%LOCALAPPDATA%/JingmanAmazonDaily/runs`。
 - D1 按日期保留榜单及含图 Excel。工作簿下载按文件标识和分块顺序流式返回。数据库存储预算为 500 MB，达到 80% 时榜单页面持续显示提醒，Windows 采集任务会在容量检查后弹窗，确认后本轮阈值提醒结束。阈值提醒不会删除历史。
+
+## 三级类目深度市场调研
+
+在有三级类目的畅销榜或新品榜快照中，选定一个三级类目后点击「生成市场调研报告」。同名路径有多个官方编号时，额外选择编号。报告可预览及下载 Markdown，历史快照用于确认类目身份，Sorftime 指标以本次查询时的数据为准。
+
+启用时在站点服务端配置以下值：
+
+- `SORFTIME_MCP_AUTHORIZATION`：Sorftime 官方 MCP 请求所需的完整 Authorization 头值。仅设为服务端密钥。
+- `AMAZON_MARKET_REPORT_ACCOUNTS`：可发起深度调研的站点账号 ID，用逗号分隔。复用现有站点登录会话。
+- `OPENROUTER_API_KEY`：使用现有情报助手的模型服务密钥。`AMAZON_MARKET_REPORT_MODEL` 可指定模型，省略时使用站点可用的免费模型。
+
+每次生成请求读取类目统计、Top 100 商品、月度趋势、首屏关键词和最多五个分价格带抽样 ASIN 的评论。模型不可用时仍可下载已有数据，界面标注综合分析缺失。销量与销售额为服务商样本估算。合规结论和利润测算需补齐拟开发 SKU 的规格、法规及成本证据。
+
+正式站未启用站点账号时，可在服务端设定 `AMAZON_MARKET_REPORT_ACCESS_HASH` 为随机访问码的 SHA-256 十六进制摘要。启用访问码后，生成接口只接受该访问码。原始访问码仅交给被授权使用报告的人，浏览器只在当前标签页会话记住。

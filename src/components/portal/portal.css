@@ -497,3 +497,13 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .amazon-detail dl > div { display: grid; grid-template-columns: minmax(100px, 35%) 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--portal-line); }
 .amazon-detail dt { color: var(--portal-muted); }
 .amazon-detail dd { overflow-wrap: anywhere; margin: 0; }
+
+.amazon-market-report { width: min(1000px, 94vw); }
+.amazon-market-report :is(h3, h4) { margin: 18px 0 8px; }
+.amazon-market-report p { margin: 10px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.amazon-market-report .amazon-filter-export { margin-top: 12px; }
+.amazon-report-table { overflow-x: auto; margin-bottom: 12px; }
+.amazon-report-table table { border-collapse: collapse; width: 100%; text-align: left; }
+.amazon-report-table :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--portal-line); min-width: 72px; vertical-align: top; }
+.amazon-report-table th { color: var(--portal-text); }
+.amazon-report-access input { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--portal-line); border-radius: 8px; color: var(--portal-text); background: var(--portal-panel); }

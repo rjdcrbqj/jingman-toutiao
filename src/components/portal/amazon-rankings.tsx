@@ -1,6 +1,9 @@
 import { Link } from "@tanstack/react-router"
 import { useEffect, useMemo, useState } from "react"
 import { matchesFulfillment } from "@shared/amazon-fulfillment"
+import { categoryNodes } from "@shared/amazon-market-report"
+import type { CategoryNode } from "@shared/amazon-market-report"
+import { AmazonMarketReport } from "./amazon-market-report"
 
 type Board = "best" | "new"
 type Value = string | number | null
@@ -118,7 +121,7 @@ function FieldPicker({ columns, close, choose }: { columns: string[], close: () 
   )
 }
 
-function QuickFilters({ columns, rows, values, update, categoryTop3 }: { columns: string[], rows: Value[][], values: Filter[], update: (filter: Filter) => void, categoryTop3: boolean }) {
+function QuickFilters({ columns, rows, values, update, categoryTop3, reportButton }: { columns: string[], rows: Value[][], values: Filter[], update: (filter: Filter) => void, categoryTop3: boolean, reportButton: React.ReactNode }) {
   const categories = new Set<string>()
   for (const row of rows) {
     const category = String(row[0] ?? "").split(" → ").slice(0, categoryTop3 ? 3 : 2)
@@ -149,10 +152,13 @@ function QuickFilters({ columns, rows, values, update, categoryTop3 }: { columns
             <span>{label}</span>
             {item.kind === "category"
               ? (
-                  <select aria-label={label} value={value("category")} onChange={event => update({ field, operator: "category", value: event.target.value })}>
-                    <option value="">全部类目</option>
-                    {[...categories].sort().map(path => <option key={path} value={path}>{path.split(" → ").slice(1).join(" → ")}</option>)}
-                  </select>
+                  <>
+                    <select aria-label={label} value={value("category")} onChange={event => update({ field, operator: "category", value: event.target.value })}>
+                      <option value="">全部类目</option>
+                      {[...categories].sort().map(path => <option key={path} value={path}>{path.split(" → ").slice(1).join(" → ")}</option>)}
+                    </select>
+                    {reportButton}
+                  </>
                 )
               : item.kind === "size" || item.kind === "fulfillment"
                 ? (
@@ -227,6 +233,11 @@ export function AmazonRankings() {
   const activeCount = filters.filter(filter => filter.operator === "empty" || filter.value.trim()).length + quick.length
   const [page, setPage] = useState(0)
   const [detail, setDetail] = useState<Value[]>()
+  const [reportNode, setReportNode] = useState("")
+  const [research, setResearch] = useState<(CategoryNode & { snapshot: string, board: Board })>()
+  const selectedCategory = quick.find(filter => filter.operator === "category")?.value
+  const reportOptions = useMemo(() => data && selectedCategory ? categoryNodes(data).filter(item => item.path === selectedCategory) : [], [data, selectedCategory])
+  const chosenNode = reportOptions.length === 1 ? reportOptions[0] : reportOptions.find(item => item.node === reportNode)
   const snapshot = snapshots?.find(item => item.id === selected)
   const categoryTop3 = snapshot?.best_name.startsWith("Amazon美国站家居三级类目") ?? false
   const labels = categoryTop3 ? categoryLabels : historicalLabels
@@ -297,6 +308,7 @@ export function AmazonRankings() {
     setPage(0)
     setFilters([])
     setQuick([])
+    setReportNode("")
     setPicker(undefined)
     setQuery("")
     setDetail(undefined)
@@ -308,6 +320,7 @@ export function AmazonRankings() {
   }
 
   function updateQuick(filter: Filter) {
+    if (filter.operator === "category") setReportNode("")
     setPage(0)
     setQuick((values) => {
       const rest = values.filter(item => item.field !== filter.field || item.operator !== filter.operator)
@@ -329,6 +342,7 @@ export function AmazonRankings() {
   function clearFilters() {
     setFilters([])
     setQuick([])
+    setReportNode("")
     setQuery("")
     setPage(0)
   }
@@ -401,7 +415,34 @@ export function AmazonRankings() {
         {exportError && <p role="alert">{exportError}</p>}
         {data && (
           <>
-            <QuickFilters columns={data.columns} rows={data.rows} values={quick} update={updateQuick} categoryTop3={categoryTop3} />
+            <QuickFilters
+              columns={data.columns}
+              rows={data.rows}
+              values={quick}
+              update={updateQuick}
+              categoryTop3={categoryTop3}
+              reportButton={categoryTop3 && (
+                <>
+                  {reportOptions.length > 1 && (
+                    <select aria-label="Amazon 类目编号" value={reportNode} onChange={event => setReportNode(event.target.value)}>
+                      <option value="">选择类目编号</option>
+                      {reportOptions.map(item => <option key={item.node} value={item.node}>{item.node}</option>)}
+                    </select>
+                  )}
+                  <button
+                    className="refresh-button amazon-filter-export"
+                    type="button"
+                    disabled={!chosenNode}
+                    onClick={() => {
+                      if (chosenNode) setResearch({ ...chosenNode, snapshot: selected, board })
+                    }}
+                  >
+                    生成市场调研报告
+                  </button>
+                </>
+              )}
+            />
+            {research && <AmazonMarketReport request={research} close={() => setResearch(undefined)} />}
             {filters.map((filter, index) => (
               <div className="amazon-toolbar amazon-filter-row" key={index}>
                 <button aria-label={`更换筛选字段 ${index + 1}`} className="refresh-button" type="button" onClick={() => setPicker(index)}>{data.columns[filter.field]}</button>
