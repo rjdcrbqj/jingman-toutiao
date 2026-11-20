@@ -68,9 +68,8 @@ export default defineEventHandler(async (event) => {
     if (cached.analysisAvailable || now - row.updated < tenMinutesMs) return cached
   }
 
-  const secret = process.env.TOPIC_RATE_LIMIT_SECRET?.trim()
-  const dailyLimit = dailySearchLimit(process.env.AMAZON_MARKET_REPORT_DAILY_LIMIT ?? "250")
-  if (!secret || !dailyLimit) throw createError({ statusCode: 503, message: "市场调研暂不可用，请稍后再试" })
+  const dailyLimit = dailySearchLimit(process.env.AMAZON_MARKET_REPORT_DAILY_LIMIT?.trim() || "250")
+  if (!dailyLimit) throw createError({ statusCode: 503, message: "市场调研暂不可用，请稍后再试" })
   const { takeQuota } = createWebSearchStore(db)
   const leaseKey = `${cacheId}:lock`
   const leaseExpiresAt = now + 120_000
@@ -83,6 +82,7 @@ export default defineEventHandler(async (event) => {
 
     const client = getHeader(event, "cf-connecting-ip") ?? "local"
     const day = Math.floor((now + shanghaiOffsetMs) / dayMs)
+    const secret = await hmacDigest(authorization, "jingman-market-report-client-key:v1")
     const personal = await hmacDigest(secret, `amazon-market:client:${client}:${Math.floor(now / tenMinutesMs)}`)
     const global = `amazon-market:daily:${day}`
     if (!await takeQuota(personal, now, 10, now + tenMinutesMs) || !await takeQuota(global, now, dailyLimit, (day + 1) * dayMs - shanghaiOffsetMs))

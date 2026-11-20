@@ -14,7 +14,6 @@
 启用时在站点服务端配置以下值：
 
 - `SORFTIME_MCP_AUTHORIZATION`：Sorftime 官方 MCP 请求所需的完整 Authorization 头值。仅设为服务端密钥。
-- `TOPIC_RATE_LIMIT_SECRET`：复用网站现有的用量限流密钥。
 - `AMAZON_MARKET_REPORT_DAILY_LIMIT`：当天新报告生成请求上限，北京时间每日重置，默认 250。
 - `OPENROUTER_API_KEY`：使用现有情报助手的模型服务密钥。`AMAZON_MARKET_REPORT_MODEL` 可指定模型，省略时使用站点可用的免费模型。
 
