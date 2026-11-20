@@ -35,6 +35,8 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
     "Authorization": authorization,
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
+    "Accept-Encoding": "identity",
+    "User-Agent": "JingmanMarketReport/1.0",
   })
   let nextId = 0
   async function rpc(method: string, params?: object, notification = false) {
@@ -147,7 +149,7 @@ async function requestMarketAnalysis(evidence: MarketEvidence, key: string, mode
   const schemaHint = sectionIds.map((id, index) => `${id}=${analysisHeadings[index]}`).join("，")
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
-    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json", "User-Agent": "JingmanMarketReport/1.0" },
     body: JSON.stringify({
       model,
       response_format: { type: "json_object" },
