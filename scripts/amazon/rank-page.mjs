@@ -54,8 +54,16 @@ export async function readRankPage(options) {
       if (!response.ok) return { error: `HTTP ${response.status}` }
       const doc = new DOMParser().parseFromString(await response.text(), "text/html")
       const active = doc.querySelector("[aria-label=\"Navigation Tree\"] [aria-current=\"page\"]")
-      const id = new URL(response.url).pathname.match(/\/(\d+)(?:\/|$)/)?.[1] || "root"
-      if (!active || id !== node.id || clean(active.firstChild?.textContent) !== node.name) return { error: "Category mismatch" }
+      const pathname = new URL(response.url).pathname
+      const isNew = /\/(?:new-releases|zgnr)\/home-garden(?:\/|$)/.test(pathname)
+      if (isNew !== (options.board === "new")) return { error: "Ranking board mismatch" }
+      const id = pathname.match(/\/(\d+)(?:\/|$)/)?.[1] || "root"
+      const activeName = clean(active?.firstChild?.textContent)
+      if (id !== node.id || !active) return { error: "Category mismatch" }
+      if (options.board === "new" && activeName === "Any Department" && doc.title.startsWith("Amazon.com New Releases:")) {
+        return { children: [], products: [], unavailable: "Outside the Home & Kitchen New Releases navigation" }
+      }
+      if (activeName !== node.name) return { error: "Category mismatch" }
       const group = active.closest("li").nextElementSibling?.querySelector(":scope > span > ul")
       const children = [...(group?.querySelectorAll(":scope > li > span > a") ?? [])].flatMap((link) => {
         const url = new URL(link.getAttribute("href"), response.url)

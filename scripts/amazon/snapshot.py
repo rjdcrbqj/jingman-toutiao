@@ -6,12 +6,13 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 import openpyxl
 
 
-def workbook_data(path, board):
+def workbook_data(path, board, category_top3=False):
     with ZipFile(path) as archive:
         if not any(name.startswith("xl/media/") for name in archive.namelist()):
             raise ValueError(f"{path.name} has no embedded pictures")
@@ -38,7 +39,20 @@ def workbook_data(path, board):
             keys.add(key)
             products.append([value.isoformat() if isinstance(value, (date, datetime)) else value
                              for value in row[1:]])
-        if board == "new" and sorted(row[1] for row in products) != list(range(1, 101)):
+        if category_top3:
+            category_column = columns.index("类目ID")
+            source_column = columns.index("官网榜单")
+            source_kind = r"(?:bestsellers|zgbs)" if board == "best" else r"(?:new-releases|zgnr)"
+            for row in products:
+                category = str(row[0]).split(" → ")
+                node = str(row[category_column])
+                source = urlsplit(str(row[source_column]))
+                if (len(category) != 3 or category[0] != "Home & Kitchen" or not all(category)
+                    or row[1] not in (1, 2, 3) or not node.isdecimal()
+                    or source.scheme != "https" or source.hostname != "www.amazon.com"
+                    or not re.search(rf"/{source_kind}/home-garden/{node}(?:/|$)", source.path)):
+                    raise ValueError(f"Expected Amazon third-level category and original ranks 1–3: {path.name}")
+        if not category_top3 and board == "new" and sorted(row[1] for row in products) != list(range(1, 101)):
             raise ValueError("New Releases must contain ranks 1 through 100")
         if not products or (board == "best" and any(row[1] not in (1, 2, 3) for row in products)):
             raise ValueError(f"Incorrect rankings: {path.name}")
@@ -59,6 +73,7 @@ def main():
     parser.add_argument("--new", type=Path, required=True)
     parser.add_argument("--day", type=date.fromisoformat, required=True)
     parser.add_argument("--issues", type=int, default=0)
+    parser.add_argument("--category-top3", action="store_true")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -66,7 +81,7 @@ def main():
     counts = {}
     for board in ("best", "new"):
         path = getattr(args, board)
-        counts[board], assets[f"{board}.json"] = workbook_data(path, board)
+        counts[board], assets[f"{board}.json"] = workbook_data(path, board, args.category_top3)
         assets[f"{board}.xlsx"] = path.read_bytes()
     digest = sha256(str(args.day).encode())
     for asset in assets.values():

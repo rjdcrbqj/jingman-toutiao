@@ -20,6 +20,9 @@ import xlsxwriter
 BEIJING = timezone(timedelta(hours=8))
 IMAGE = "主图来源链接"
 PACKAGE_SOURCE = "包装数据来源"
+PACKAGE_WEIGHT = "整件包装重量（磅）"
+LEGACY_PACKAGE_WEIGHT = "实际包装重（磅）"
+SPRITE_STATUS = "卖家精灵读数状态"
 DATE = "上架日期（见核对状态）"
 DATE_SOURCE = "上架日期核对状态"
 STATUS = "详情页补充字段"
@@ -111,7 +114,7 @@ def cache_image(path, content):
         canvas.save(path, quality=84, optimize=True)
 
 
-def read_previous(paths, images=None):
+def read_previous(paths, images=None, category_top3=False):
     prior = {}
     headers = None
     board_counts = {}
@@ -138,6 +141,8 @@ def read_previous(paths, images=None):
                         cache = images / (photo_key(url) + ".jpg")
                         if not cache.is_file():
                             cache_image(cache, archive.read(embedded[index]))
+                if category_top3:
+                    board_rows = [row for row in board_rows if len(str(row.get("完整类目路径") or "").split(" → ")) == 3]
                 board_counts[board] = len(board_rows)
                 if board == "best":
                     board_counts["nodes"] = len({row.get("类目ID") for row in board_rows})
@@ -157,7 +162,7 @@ def check_cache(prior):
     result = {}
     for asin, row in prior.items():
         stamp = timestamp(row.get(REVIEW))
-        complete = row.get(DATE) and all(row.get(key) for key in ("包装边1（英寸）", "包装边2（英寸）", "包装边3（英寸）", "实际包装重（磅）"))
+        complete = row.get(DATE) and all(row.get(key) for key in ("包装边1（英寸）", "包装边2（英寸）", "包装边3（英寸）")) and (row.get(PACKAGE_WEIGHT) or row.get(LEGACY_PACKAGE_WEIGHT))
         result[asin] = {"checked": stamp, "complete": stamp if complete else 0}
     return result
 
@@ -195,7 +200,9 @@ def with_detail(row, info):
     if package_dims:
         row.update(zip(dimension_keys, sorted(package_dims, reverse=True)))
     if package_weight is not None:
-        row["实际包装重（磅）"] = package_weight
+        row[PACKAGE_WEIGHT] = package_weight
+        if LEGACY_PACKAGE_WEIGHT in row:
+            row[LEGACY_PACKAGE_WEIGHT] = package_weight
     if dims_source or weight_source:
         sources = [source for source in (dims_source, weight_source) if source]
         if previous_source and (not dims_source or not weight_source):
@@ -211,7 +218,7 @@ def with_detail(row, info):
         row["商品重量（磅）"], row["商品重量原值"] = item_weight, raw + " · " + item_source
 
     specs = [row.get(key) for key in dimension_keys]
-    pounds = row.get("实际包装重（磅）")
+    pounds = row.get(PACKAGE_WEIGHT) or row.get(LEGACY_PACKAGE_WEIGHT)
     if all(isinstance(edge, (int, float)) and edge > 0 for edge in specs) and isinstance(pounds, (int, float)) and pounds > 0:
         long, middle, short = sorted(specs, reverse=True)
         volumetric = long * middle * short / 139
@@ -236,7 +243,7 @@ def with_detail(row, info):
             row[label] = value
     if sprite:
         row["卖家精灵指标来源"] = "卖家精灵商品页面板（同 ASIN）"
-        row["卖家精灵数据状态"] = "本次读取到面板字段，历史字段保留原有值"
+        row[SPRITE_STATUS] = "本次读取到面板字段，历史字段保留原有值"
     power = official.get("power source", "")
     if re.search(r"battery|corded|electric|usb", power, re.I):
         row["带电初筛"] = "明确带电"
@@ -303,11 +310,12 @@ def main():
     parser.add_argument("--images", type=Path, required=True)
     parser.add_argument("--day", required=True)
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--category-top3", action="store_true")
     args = parser.parse_args()
     args.images.mkdir(parents=True, exist_ok=True)
-    headers, prior, counts = read_previous({"best": args.previous_best, "new": args.previous_new}, args.images)
+    headers, prior, counts = read_previous({"best": args.previous_best, "new": args.previous_new}, args.images, args.category_top3)
     if args.prepare:
-        print(json.dumps({"previous": check_cache(prior), "previousBest": counts["best"], "previousNodes": counts["nodes"]}, separators=(",", ":")))
+        print(json.dumps({"previous": check_cache(prior), "previousBest": counts["best"], "previousNodes": counts["nodes"], "previousNew": counts["new"]}, separators=(",", ":")))
         return
     if REVIEW not in headers:
         headers.append(REVIEW)
@@ -337,6 +345,8 @@ def main():
         if covered < len(rows) * .95:
             raise ValueError(f"{key}: only {covered}/{len(rows)} workbook images are available")
         sheet = "家居全层级畅销榜" if key == "best" else "家居新品榜前100"
+        if args.category_top3:
+            sheet = "家居三级类目畅销榜" if key == "best" else "家居三级类目新品榜"
         path = args.directory / f"Amazon美国站{sheet}_{args.day}.xlsx"
         workbook(path, headers, rows, photos, "Amazon 美国站 " + sheet, args.day)
         print(json.dumps({"file": str(path), "rows": len(rows), "images": covered}, ensure_ascii=False), flush=True)

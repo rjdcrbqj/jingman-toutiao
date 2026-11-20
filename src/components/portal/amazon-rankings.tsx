@@ -15,6 +15,7 @@ interface Snapshot {
   best_count: number
   new_count: number
   issues: number
+  best_name: string
 }
 interface StorageStatus {
   usedBytes: number
@@ -29,7 +30,8 @@ interface Filter {
 }
 
 const pageSize = 30
-const labels: Record<Board, string> = { best: "家居全层级畅销榜", new: "家居新品榜 Top 100" }
+const historicalLabels: Record<Board, string> = { best: "家居全层级畅销榜", new: "家居新品榜 Top 100" }
+const categoryLabels: Record<Board, string> = { best: "三级类目畅销榜", new: "三级类目新品榜" }
 const endpoint = "/api/amazon-rankings"
 
 const quickFields = [
@@ -116,16 +118,17 @@ function FieldPicker({ columns, close, choose }: { columns: string[], close: () 
   )
 }
 
-function QuickFilters({ columns, rows, values, update }: { columns: string[], rows: Value[][], values: Filter[], update: (filter: Filter) => void }) {
+function QuickFilters({ columns, rows, values, update, categoryTop3 }: { columns: string[], rows: Value[][], values: Filter[], update: (filter: Filter) => void, categoryTop3: boolean }) {
   const categories = new Set<string>()
   for (const row of rows) {
-    const category = String(row[0] ?? "").split(" → ").slice(0, 2)
+    const category = String(row[0] ?? "").split(" → ").slice(0, categoryTop3 ? 3 : 2)
     if (category.length > 1) categories.add(category.join(" → "))
   }
 
   return (
     <div className="amazon-quick-filters" role="group" aria-label="常用筛选">
       {quickFields.map((item) => {
+        const label = item.kind === "category" && categoryTop3 ? "Amazon 三级类目" : item.label
         const field = columns.indexOf(item.name)
         if (field === -1 || (item.kind === "category" && !categories.size)) return null
         const value = (operator: string) => values.find(filter => filter.field === field && filter.operator === operator)?.value ?? ""
@@ -143,12 +146,12 @@ function QuickFilters({ columns, rows, values, update }: { columns: string[], ro
         )
         return (
           <div key={item.name} className="amazon-quick-field">
-            <span>{item.label}</span>
+            <span>{label}</span>
             {item.kind === "category"
               ? (
-                  <select aria-label={item.label} value={value("category")} onChange={event => update({ field, operator: "category", value: event.target.value })}>
+                  <select aria-label={label} value={value("category")} onChange={event => update({ field, operator: "category", value: event.target.value })}>
                     <option value="">全部类目</option>
-                    {[...categories].sort().map(path => <option key={path} value={path}>{path.split(" → ").at(-1)}</option>)}
+                    {[...categories].sort().map(path => <option key={path} value={path}>{path.split(" → ").slice(1).join(" → ")}</option>)}
                   </select>
                 )
               : item.kind === "size" || item.kind === "fulfillment"
@@ -225,6 +228,8 @@ export function AmazonRankings() {
   const [page, setPage] = useState(0)
   const [detail, setDetail] = useState<Value[]>()
   const snapshot = snapshots?.find(item => item.id === selected)
+  const categoryTop3 = snapshot?.best_name.startsWith("Amazon美国站家居三级类目") ?? false
+  const labels = categoryTop3 ? categoryLabels : historicalLabels
   const asset = `${endpoint}?id=${selected}&file=${board}`
 
   useEffect(() => {
@@ -396,7 +401,7 @@ export function AmazonRankings() {
         {exportError && <p role="alert">{exportError}</p>}
         {data && (
           <>
-            <QuickFilters columns={data.columns} rows={data.rows} values={quick} update={updateQuick} />
+            <QuickFilters columns={data.columns} rows={data.rows} values={quick} update={updateQuick} categoryTop3={categoryTop3} />
             {filters.map((filter, index) => (
               <div className="amazon-toolbar amazon-filter-row" key={index}>
                 <button aria-label={`更换筛选字段 ${index + 1}`} className="refresh-button" type="button" onClick={() => setPicker(index)}>{data.columns[filter.field]}</button>
@@ -466,7 +471,7 @@ export function AmazonRankings() {
                   <th>主图</th>
                   <th>排名</th>
                   <th>商品 / ASIN</th>
-                  <th>完整类目路径</th>
+                  <th>{categoryTop3 ? "Amazon 三级类目" : "完整类目路径"}</th>
                   <th>价格（USD）</th>
                   <th>评分</th>
                   <th>评价数</th>
@@ -483,7 +488,7 @@ export function AmazonRankings() {
                       <a href={sourceUrl(row[7])} target="_blank" rel="noreferrer">{row[3]}</a>
                       <small>{row[2]}</small>
                     </td>
-                    <td>{row[0]}</td>
+                    <td>{categoryTop3 ? <a href={sourceUrl(row[data.columns.indexOf("官网榜单")])} target="_blank" rel="noreferrer">{row[0]}</a> : row[0]}</td>
                     <td>{row[4] ?? "—"}</td>
                     <td>{row[5] ?? "—"}</td>
                     <td>{row[6] ?? "—"}</td>

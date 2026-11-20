@@ -78,7 +78,7 @@ try {
   if (!trial && previous.published === day) {
     report("Today's rankings were already published")
   } else {
-    const bookArgs = [join(here, "workbooks.py"), run, "--previous-best", previous.best, "--previous-new", previous.new, "--images", join(config.directory, "images"), "--day", day]
+    const bookArgs = [join(here, "workbooks.py"), run, "--previous-best", previous.best, "--previous-new", previous.new, "--images", join(config.directory, "images"), "--day", day, "--category-top3"]
     const baseline = JSON.parse(execute(config.python, [...bookArgs, "--prepare"], true, 180_000))
     const entry = join(run, "entry.mjs")
     writeFileSync(entry, `globalThis.amazonRankingJob = ${JSON.stringify({ ...baseline, directory: run, trial })
@@ -87,10 +87,10 @@ try {
     const quality = JSON.parse(readFileSync(join(run, "success.json"), "utf8"))
     report(JSON.stringify(quality))
     execute(config.python, bookArgs, false, 10 * 60_000)
-    const best = join(run, `Amazon美国站家居全层级畅销榜_${day}.xlsx`)
-    const releases = join(run, `Amazon美国站家居新品榜前100_${day}.xlsx`)
+    const best = join(run, `Amazon美国站家居三级类目畅销榜_${day}.xlsx`)
+    const releases = join(run, `Amazon美国站家居三级类目新品榜_${day}.xlsx`)
     const sql = join(run, "snapshot.sql")
-    const output = JSON.parse(execute(config.python, [join(here, "snapshot.py"), "--best", best, "--new", releases, "--day", day, "--issues", String(quality.noRankNodes), "--output", sql], true, 180_000))
+    const output = JSON.parse(execute(config.python, [join(here, "snapshot.py"), "--best", best, "--new", releases, "--day", day, "--category-top3", "--issues", String(quality.noRankNodes), "--output", sql], true, 180_000))
     report(JSON.stringify(output))
     const databaseArgs = ["d1", "execute", "NEWSNOW_DB", "--remote", "--file", sql, "--yes"]
     if (trial) databaseArgs.push("--env", "preview")

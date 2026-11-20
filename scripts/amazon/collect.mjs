@@ -15,35 +15,45 @@ async function save(name, value) {
   await fs.rename(`${file}.tmp`, file)
 }
 
-async function newReleases() {
-  const result = []
-  for (const number of [1, 2]) {
-    const url = number === 1 ? newUrl : `${newUrl}?pg=2`
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 24000 })
-    await page.waitForSelector(".zg-bdg-text", { timeout: 18000 })
-    await page.evaluate(async () => {
-      for (let i = 0; i < 15 && document.querySelectorAll(".zg-bdg-text").length < 50; i++) {
-        const badges = document.querySelectorAll(".zg-bdg-text")
-        badges[badges.length - 1]?.scrollIntoView({ block: "center", behavior: "instant" })
-        if (i % 2) window.scrollBy(0, innerHeight)
-        await new Promise(resolve => setTimeout(resolve, 750))
+async function newReleases(categories) {
+  const queue = [...new Map(categories.map(({ item }) => [
+    item.id,
+    { ...item, url: `${newUrl}/${item.id}` },
+  ])).values()]
+  const results = new Map()
+  while (queue.length) {
+    const batch = queue.splice(0, 4)
+    const values = await page.evaluate(collector.readRankPage, { kind: "tree", board: "new", batch })
+    for (const [index, node] of batch.entries()) {
+      const value = values[index]
+      if (value.error && (node.attempt ?? 0) < 2) {
+        queue.push({ ...node, attempt: (node.attempt ?? 0) + 1 })
+        continue
       }
-    })
-    const board = await page.evaluate(collector.readRankPage, { kind: "screen", url })
-    const expected = Array.from({ length: 50 }, (_, index) => index + 1 + (number - 1) * 50)
-    const rows = board.products.filter(row => expected.includes(row.rank))
-    if (rows.length !== 50 || rows.some((row, index) => row.rank !== expected[index])) {
-      throw new Error(`New Releases returned incomplete ranks on page ${number}: ${rows.length}`)
+      results.set(node.id, { ...value, url: node.url })
     }
-    result.push(...rows.map(row => ({ ...row, path: root.name, source: url, time: board.time, node: "" })))
+    await sleep(160)
   }
-  return result
+  const rows = []
+  const issues = new Set()
+  let failed = 0
+  for (const [id, result] of results) {
+    if (!result.products?.length) issues.add(id)
+    if (result.error) failed++
+  }
+  for (const { item, path } of categories) {
+    const result = results.get(item.id)
+    for (const product of result?.products ?? []) {
+      rows.push({ ...product, path, source: result.url, time: result.time, node: item.id })
+    }
+  }
+  return { rows, issues: [...issues], failed }
 }
 
 async function bestSellers() {
   await page.goto(root.url, { waitUntil: "domcontentloaded", timeout: 24000 })
   await page.waitForSelector("[aria-label=\"Navigation Tree\"]", { timeout: 18000 })
-  const queue = [root]
+  const queue = [{ ...root, depth: 1 }]
   const known = new Set(["root"])
   const nodes = new Map()
   let badBatches = 0
@@ -60,10 +70,10 @@ async function bestSellers() {
         continue
       }
       nodes.set(item.id, value)
-      for (const child of value.children ?? []) {
+      for (const child of item.depth < 3 ? value.children ?? [] : []) {
         if (!known.has(child.id)) {
           known.add(child.id)
-          queue.push(child)
+          queue.push({ ...child, depth: item.depth + 1 })
         }
       }
     }
@@ -78,20 +88,22 @@ async function bestSellers() {
   }
   if (!nodes.get("root")?.children?.length) throw new Error("Home & Kitchen category tree missing")
   const rows = []
+  const categories = []
   const issues = new Set()
-  function walk(item, names, ids) {
-    if (ids.includes(item.id)) return
-    const data = nodes.get(item.id)
-    if (!data || data.error || !data.products?.length) issues.add(item.id)
-    if (!data || data.error) return
-    const path = [...names, item.name]
-    for (const product of data.products) {
-      rows.push({ ...product, path: path.join(" → "), source: item.url, time: data.time, node: item.id })
+  for (const parent of nodes.get("root").children) {
+    const parentData = nodes.get(parent.id)
+    if (parentData?.error || !parentData) issues.add(parent.id)
+    for (const item of parentData?.children ?? []) {
+      const path = [root.name, parent.name, item.name].join(" → ")
+      categories.push({ item, path })
+      const data = nodes.get(item.id)
+      if (!data?.products?.length) issues.add(item.id)
+      for (const product of data?.products ?? []) {
+        rows.push({ ...product, path, source: item.url, time: data.time, node: item.id })
+      }
     }
-    for (const child of data.children) walk(child, path, [...ids, item.id])
   }
-  for (const child of nodes.get("root").children) walk(child, [root.name], ["root"])
-  return { rows, issues: [...issues], nodes: known.size - 1 }
+  return { rows, categories, issues: [...issues], nodes: new Set(categories.map(({ item }) => item.id)).size }
 }
 
 async function details(releases, best) {
@@ -149,17 +161,20 @@ async function details(releases, best) {
 
 try {
   console.log({ taskSpace: task.spaceId, mode: options.sample ? "sample" : "daily", rankingConcurrency: 4 })
-  const releases = await newReleases()
   const best = await bestSellers()
-  const stats = { best: best.rows.length, new: releases.length, nodes: best.nodes, noRankNodes: best.issues.length }
+  const releases = await newReleases(best.categories)
+  const issues = [...new Set([...best.issues, ...releases.issues])]
+  const stats = { best: best.rows.length, new: releases.rows.length, nodes: best.nodes, noRankNodes: issues.length }
   console.log(stats)
   if (!options.sample && (best.nodes < options.previousNodes * 0.9
     || best.rows.length < options.previousBest * 0.9
-    || best.issues.length > Math.max(12, best.nodes * 0.01))) {
-    throw new Error("Home & Kitchen coverage below previous snapshot; publishing skipped")
+    || releases.rows.length < options.previousNew * 0.9
+    || !releases.rows.length
+    || releases.failed > Math.max(4, best.nodes * 0.05))) {
+    throw new Error("Amazon third-level category coverage below previous snapshot; publishing skipped")
   }
-  await save("ranking.json", { best: best.rows, new: releases, issues: best.issues })
-  const coverage = await details(releases, best.rows)
+  await save("ranking.json", { best: best.rows, new: releases.rows, issues })
+  const coverage = await details(releases.rows, best.rows)
   console.log({ ...coverage, completed: true })
   await save("success.json", { ...stats, ...coverage })
 } finally {
