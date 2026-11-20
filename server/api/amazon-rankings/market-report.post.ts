@@ -6,7 +6,7 @@ import { categoryNodes, renderMarketReport } from "@shared/amazon-market-report"
 import type { CategoryBoard } from "@shared/amazon-market-report"
 import { accountNoStore, assertSameOrigin, sha256 } from "../../account/security"
 import { requireAccount } from "../../account/session"
-import { analyzeMarket, fetchMarketEvidence } from "../../amazon-market-research"
+import { analyzeMarket, fetchMarketEvidence, sorftimeErrorDetails } from "../../amazon-market-research"
 
 const generating = new Set<string>()
 
@@ -73,7 +73,8 @@ export default defineEventHandler(async (event) => {
     let datasets
     try {
       datasets = await fetchMarketEvidence(category, authorization)
-    } catch {
+    } catch (error) {
+      console.warn("Amazon market report data unavailable", sorftimeErrorDetails(error))
       throw createError({ statusCode: 502, message: "Sorftime 未返回有效类目样本，请检查授权、额度或类目覆盖" })
     }
     const evidence = { category, snapshotDay: snapshotRow.day, generatedDay, sources, ...datasets }

@@ -1,9 +1,20 @@
-import { createError } from "h3"
 import { analysisHeadings, reviewAsins, reviewExcerpts, sortedProducts } from "@shared/amazon-market-report"
 import type { MarketEvidence } from "@shared/amazon-market-report"
 import { freeModels } from "./intelligence-routing"
 
 const sorftimeUrl = "https://mcp.sorftime.com/"
+
+class SorftimeRequestError extends Error {
+  constructor(readonly stage: string, readonly status?: number) {
+    super("Sorftime request failed")
+  }
+}
+
+export function sorftimeErrorDetails(error: unknown) {
+  return error instanceof SorftimeRequestError
+    ? { stage: error.stage, status: error.status }
+    : { stage: error instanceof Error ? error.name : "unknown" }
+}
 
 function objects(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(record => record && typeof record === "object" && !Array.isArray(record)) : []
@@ -28,14 +39,15 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
   let nextId = 0
   async function rpc(method: string, params?: object, notification = false) {
     const id = notification ? undefined : ++nextId
+    const stage = method === "tools/call" && params && "name" in params ? String(params.name) : method
     const response = await request(sorftimeUrl, {
       method: "POST",
       headers,
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
       signal,
-      redirect: "error",
+      redirect: "manual",
     })
-    if (!response.ok) throw createError({ statusCode: 502, message: "Sorftime 授权、额度或服务不可用" })
+    if (!response.ok) throw new SorftimeRequestError(stage, response.status)
     if (notification) return {}
     const session = response.headers.get("mcp-session-id")
     if (session) headers.set("mcp-session-id", session)
@@ -69,7 +81,7 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
         void reader.cancel().catch(() => {})
       }
     }
-    throw new Error("Invalid Sorftime RPC reply")
+    throw new SorftimeRequestError(stage)
   }
   const init = await rpc("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "jingman-market-report", version: "1.0" } })
   if (!init.protocolVersion) throw new Error("Sorftime protocol unavailable")
@@ -78,7 +90,7 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
   return async (name: string, args: Record<string, string | number>) => {
     const result = await rpc("tools/call", { name, arguments: { amz_site: "US", ...args } })
     const content = result.content?.find(item => item.type === "text")?.text
-    if (!content || result.isError) throw new Error("Sorftime tool unavailable")
+    if (!content || result.isError) throw new SorftimeRequestError(name)
     if (name === "product_reviews" && /^no reviews found\.?$/i.test(content.trim())) return []
     return (JSON.parse(content) as { data?: unknown }).data
   }
@@ -97,7 +109,7 @@ export async function fetchMarketEvidence(category: MarketEvidence["category"], 
   const stats = objects([summary])[0]
   const products = sortedProducts(objects(listings))
   if (!stats || String(stats.node_id) !== category.node || !products.length)
-    throw createError({ statusCode: 502, message: "Sorftime 暂无该三级类目的有效市场和商品样本" })
+    throw new SorftimeRequestError("category-data")
   const reviews = await Promise.all(reviewAsins(products).map(async asin => ({
     asin,
     reviews: objects(await call("product_reviews", { asin, review_type: "Both" }).catch(() => undefined)),
@@ -153,7 +165,7 @@ async function requestMarketAnalysis(evidence: MarketEvidence, key: string, mode
       ],
     }),
     signal,
-    redirect: "error",
+    redirect: "manual",
   })
   if (!response.ok) throw new Error("Model request failed")
   const result = await response.json() as { choices?: { message?: { content?: unknown }, finish_reason?: string }[] }
