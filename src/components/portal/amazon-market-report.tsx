@@ -49,16 +49,11 @@ function MarkdownPreview({ markdown }: { markdown: string }) {
   return <div>{blocks}</div>
 }
 
-const accessStorageKey = "jingman.market-report.access"
-
 export function AmazonMarketReport({ request, close }: { request: Request, close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [report, setReport] = useState<Report>()
   const [error, setError] = useState("")
   const [attempt, setAttempt] = useState(0)
-  const [accessRequired, setAccessRequired] = useState(false)
-  const [accessInput, setAccessInput] = useState("")
-  const access = useRef("")
   const { snapshot, board, path, node } = request
 
   useEffect(() => {
@@ -67,42 +62,19 @@ export function AmazonMarketReport({ request, close }: { request: Request, close
 
   useEffect(() => {
     const controller = new AbortController()
-    if (!access.current) {
-      try {
-        access.current = sessionStorage.getItem(accessStorageKey) ?? ""
-      } catch {}
-    }
-    const code = access.current
     fetch("/api/amazon-rankings/market-report", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(code ? { "x-market-report-access": code } : {}) },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ snapshot, board, path, node }),
       signal: controller.signal,
     }).then(async (response) => {
       const body = await response.json()
-      if (response.status === 401 && body.data?.code === "MARKET_REPORT_ACCESS_REQUIRED") {
-        if (controller.signal.aborted) return
-        access.current = ""
-        try {
-          sessionStorage.removeItem(accessStorageKey)
-        } catch {}
-        setAccessRequired(true)
-        if (code) setError("访问码无效，请重新输入。")
-        return
-      }
       if (!response.ok) {
         const message = typeof body.message === "string" ? body.message : body.statusMessage
         throw new Error(typeof message === "string" && /[\u4E00-\u9FFF]/.test(message) ? message : "报告暂时无法生成，请稍后重试。")
       }
       if (typeof body.markdown !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.generatedDay)) throw new Error("报告返回格式无效。")
-      if (!controller.signal.aborted) {
-        if (code) {
-          try {
-            sessionStorage.setItem(accessStorageKey, code)
-          } catch {}
-        }
-        setReport(body as Report)
-      }
+      if (!controller.signal.aborted) setReport(body as Report)
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason instanceof Error && /[\u4E00-\u9FFF]/.test(reason.message) ? reason.message : "报告暂时无法生成，请稍后重试。")
     })
@@ -130,50 +102,31 @@ export function AmazonMarketReport({ request, close }: { request: Request, close
         </h2>
         <form method="dialog"><button className="refresh-button" type="submit">关闭</button></form>
       </div>
-      {accessRequired
+      {error
         ? (
-            <form onSubmit={(event) => {
-              event.preventDefault()
-              access.current = accessInput.trim()
-              setAccessInput("")
-              setAccessRequired(false)
-              setError("")
-              setAttempt(attempt + 1)
-            }}
-            >
-              <p>输入深度报告访问码后即可生成。</p>
-              {error && <p role="alert">{error}</p>}
-              <div className="amazon-toolbar amazon-report-access">
-                <input type="password" aria-label="深度报告访问码" autoComplete="off" required maxLength={64} value={accessInput} onChange={event => setAccessInput(event.target.value)} />
-                <button type="submit" className="refresh-button" disabled={!/^[\w-]{22,64}$/.test(accessInput.trim())}>验证并生成</button>
-              </div>
-            </form>
+            <>
+              <p role="alert">{error}</p>
+              <button
+                type="button"
+                className="refresh-button"
+                onClick={() => {
+                  setError("")
+                  setAttempt(attempt + 1)
+                }}
+              >
+                重试
+              </button>
+            </>
           )
-        : error
+        : report
           ? (
               <>
-                <p role="alert">{error}</p>
-                <button
-                  type="button"
-                  className="refresh-button"
-                  onClick={() => {
-                    setError("")
-                    setAttempt(attempt + 1)
-                  }}
-                >
-                  重试
-                </button>
+                <button type="button" className="refresh-button amazon-filter-export" onClick={download}>下载 Markdown</button>
+                {!report.analysisAvailable && <p role="status">综合分析暂不可用，报告已包含本次获取的市场数据。</p>}
+                <MarkdownPreview markdown={report.markdown} />
               </>
             )
-          : report
-            ? (
-                <>
-                  <button type="button" className="refresh-button amazon-filter-export" onClick={download}>下载 Markdown</button>
-                  {!report.analysisAvailable && <p role="status">综合分析暂不可用，报告已包含本次获取的市场数据。</p>}
-                  <MarkdownPreview markdown={report.markdown} />
-                </>
-              )
-            : <p role="status">正在查询类目、关键词和评论，并生成报告…</p>}
+          : <p role="status">正在查询类目、关键词和评论，并生成报告…</p>}
     </dialog>
   )
 }

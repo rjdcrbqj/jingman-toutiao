@@ -506,4 +506,3 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .amazon-report-table table { border-collapse: collapse; width: 100%; text-align: left; }
 .amazon-report-table :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--portal-line); min-width: 72px; vertical-align: top; }
 .amazon-report-table th { color: var(--portal-text); }
-.amazon-report-access input { min-width: 0; max-width: 100%; padding: 8px 10px; border: 1px solid var(--portal-line); border-radius: 8px; color: var(--portal-text); background: var(--portal-panel); }
