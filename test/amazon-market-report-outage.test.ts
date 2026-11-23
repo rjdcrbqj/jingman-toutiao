@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { connectSorftime, sorftimeErrorDetails } from "../server/amazon-market-research"
+import { connectSorftime, fetchMarketEvidence, sorftimeErrorDetails } from "../server/amazon-market-research"
 import { staleMarketReport } from "../shared/amazon-market-report"
 
 describe("sorftime quota handling", () => {
@@ -26,5 +26,21 @@ describe("sorftime quota handling", () => {
     expect(fallback.notice).toContain("2026-11-20")
     expect(fallback.markdown).toContain(fallback.notice)
     expect(original.markdown).toBe("# 报告\n\n内容")
+  })
+
+  it("sends both required date fields as empty strings for the current top 100", async () => {
+    const request: typeof fetch = async (_input, init) => {
+      const { id, method, params } = JSON.parse(String(init?.body))
+      if (method === "initialize") return Response.json({ id, result: { protocolVersion: "2025-03-26" } })
+      if (method === "notifications/initialized") return new Response(null, { status: 202 })
+      let data: unknown = params.name === "category_report" ? { node_id: "3731671" } : []
+      if (params.name === "category_products") {
+        expect(params.arguments).toEqual({ amz_site: "US", node_id: "3731671", query_start: "", query_date: "" })
+        data = [{ asin: "B09NHVSLV4" }]
+      }
+      return Response.json({ id, result: { content: [{ type: "text", text: JSON.stringify({ data }) }] } })
+    }
+    const result = await fetchMarketEvidence({ node: "3731671", path: "Bath Linen Sets" }, "mock", request)
+    expect(result.products).toEqual([{ asin: "B09NHVSLV4" }])
   })
 })

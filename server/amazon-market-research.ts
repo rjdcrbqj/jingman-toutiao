@@ -107,7 +107,8 @@ export async function fetchMarketEvidence(category: MarketEvidence["category"], 
   const args = { node_id: category.node }
   const [summary, listings, history, terms] = await Promise.all([
     call("category_report", args),
-    call("category_products", args),
+    // The Amazon MCP schema requires both fields. Blank values request the current Top 100.
+    call("category_products", { ...args, query_start: "", query_date: "" }),
     call("category_trend", { ...args, trend_index: "SalesCount" }).catch(() => undefined),
     call("category_keywords", { ...args, page: 1 }).catch(() => undefined),
   ])
