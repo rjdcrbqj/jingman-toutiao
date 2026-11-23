@@ -1,3 +1,15 @@
+export interface MarketReportReply {
+  markdown: string
+  generatedDay: string
+  analysisAvailable: boolean
+}
+
+export function staleMarketReport(report: MarketReportReply, quota = true) {
+  const explanation = quota ? "Sorftime 调用额度已用完" : "Sorftime 暂时无法提供新数据"
+  const notice = `${explanation}。以下为 ${report.generatedDay} 生成的历史报告，请留意数据日期。`
+  return { ...report, notice, markdown: report.markdown.replace("\n", `\n\n${notice}\n`) }
+}
+
 export interface CategoryNode {
   path: string
   node: string

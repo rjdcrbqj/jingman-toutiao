@@ -5,14 +5,14 @@ import { freeModels } from "./intelligence-routing"
 const sorftimeUrl = "https://mcp.sorftime.com/"
 
 class SorftimeRequestError extends Error {
-  constructor(readonly stage: string, readonly status?: number) {
+  constructor(readonly stage: string, readonly status?: number, readonly reason?: "quota") {
     super("Sorftime request failed")
   }
 }
 
 export function sorftimeErrorDetails(error: unknown) {
   return error instanceof SorftimeRequestError
-    ? { stage: error.stage, status: error.status }
+    ? { stage: error.stage, status: error.status, reason: error.reason }
     : { stage: error instanceof Error ? error.name : "unknown" }
 }
 
@@ -92,6 +92,8 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
   return async (name: string, args: Record<string, string | number>) => {
     const result = await rpc("tools/call", { name, arguments: { amz_site: "US", ...args } })
     const content = result.content?.find(item => item.type === "text")?.text
+    if (result.isError && content && /使用次数已达到上限|quota (?:exceeded|exhausted)/i.test(content))
+      throw new SorftimeRequestError(name, undefined, "quota")
     if (!content || result.isError) throw new SorftimeRequestError(name)
     if (name === "product_reviews" && /^no reviews found\.?$/i.test(content.trim())) return []
     return (JSON.parse(content) as { data?: unknown }).data

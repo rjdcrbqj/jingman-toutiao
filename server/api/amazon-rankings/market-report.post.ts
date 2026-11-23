@@ -1,8 +1,8 @@
 import process from "node:process"
 import { gunzipSync } from "fflate"
 import { createError, defineEventHandler, getHeader, readBody } from "h3"
-import { categoryNodes, renderMarketReport } from "@shared/amazon-market-report"
-import type { CategoryBoard } from "@shared/amazon-market-report"
+import { categoryNodes, renderMarketReport, staleMarketReport } from "@shared/amazon-market-report"
+import type { CategoryBoard, MarketReportReply } from "@shared/amazon-market-report"
 import { accountNoStore, hmacDigest, sha256 } from "../../account/security"
 import { analyzeMarket, fetchMarketEvidence, sorftimeErrorDetails } from "../../amazon-market-research"
 
@@ -12,11 +12,7 @@ const dayMs = 86_400_000
 const shanghaiOffsetMs = 28_800_000
 const tenMinutesMs = 600_000
 
-interface ReportReply {
-  markdown: string
-  generatedDay: string
-  analysisAvailable: boolean
-}
+const quotaCacheKey = "amazon-market:provider-quota"
 
 export default defineEventHandler(async (event) => {
   accountNoStore(event)
@@ -63,9 +59,14 @@ export default defineEventHandler(async (event) => {
   const now = Date.now()
   const cacheId = `amazon-market:v1:${await sha256(JSON.stringify(category))}`
   const row = await db.prepare("SELECT data, updated FROM cache WHERE id = ?").get(cacheId) as { data: string, updated: number } | undefined
-  if (row && now - row.updated < dayMs) {
-    const cached = JSON.parse(row.data) as ReportReply
-    if (cached.analysisAvailable || now - row.updated < tenMinutesMs) return cached
+  const cached = row ? JSON.parse(row.data) as MarketReportReply : undefined
+  if (row && cached && now - row.updated < (cached.analysisAvailable ? dayMs : tenMinutesMs)) return cached
+  const historical = row && now - row.updated < 30 * dayMs ? cached : undefined
+  const upstreamQuota = await db.prepare("SELECT updated FROM cache WHERE id = ?").get(quotaCacheKey) as { updated: number } | undefined
+  const quotaError = () => createError({ statusCode: 503, message: "Sorftime 调用额度已用完，该类目暂无历史报告。额度恢复后可生成。" })
+  if (upstreamQuota && now - upstreamQuota.updated < 30 * 60 * 1000) {
+    if (historical) return staleMarketReport(historical)
+    throw quotaError()
   }
 
   const dailyLimit = dailySearchLimit(process.env.AMAZON_MARKET_REPORT_DAILY_LIMIT?.trim() || "250")
@@ -78,7 +79,7 @@ export default defineEventHandler(async (event) => {
   try {
     // A concurrent request may have finished just before this request acquired the lease.
     const fresh = await db.prepare("SELECT data, updated FROM cache WHERE id = ?").get(cacheId) as { data: string, updated: number } | undefined
-    if (fresh && fresh.updated !== row?.updated && now - fresh.updated < tenMinutesMs) return JSON.parse(fresh.data) as ReportReply
+    if (fresh && fresh.updated !== row?.updated && now - fresh.updated < tenMinutesMs) return JSON.parse(fresh.data) as MarketReportReply
 
     const client = getHeader(event, "cf-connecting-ip") ?? "local"
     const day = Math.floor((now + shanghaiOffsetMs) / dayMs)
@@ -92,13 +93,20 @@ export default defineEventHandler(async (event) => {
     try {
       datasets = await fetchMarketEvidence(category, authorization)
     } catch (error) {
-      console.warn("Amazon market report data unavailable", sorftimeErrorDetails(error))
-      throw createError({ statusCode: 502, message: "Sorftime 未返回有效类目样本，请检查授权、额度或类目覆盖" })
+      const details = sorftimeErrorDetails(error)
+      console.warn("Amazon market report data unavailable", details)
+      if (details.reason === "quota") {
+        await db.prepare("INSERT OR REPLACE INTO cache (id, data, updated) VALUES (?, ?, ?)").run(quotaCacheKey, "{}", Date.now())
+        if (historical) return staleMarketReport(historical)
+        throw quotaError()
+      }
+      if (historical) return staleMarketReport(historical, false)
+      throw createError({ statusCode: 502, message: "Sorftime 暂时无法提供该类目的市场数据，请稍后重试。" })
     }
     const evidence = { category, snapshotDay: snapshotRow.day, generatedDay, sources, ...datasets }
     const key = process.env.OPENROUTER_API_KEY?.trim()
     const analysis = key ? await analyzeMarket(evidence, key, process.env.AMAZON_MARKET_REPORT_MODEL?.trim() || undefined).catch(() => undefined) : undefined
-    const reply: ReportReply = { markdown: renderMarketReport(evidence, analysis), generatedDay, analysisAvailable: !!analysis }
+    const reply: MarketReportReply = { markdown: renderMarketReport(evidence, analysis), generatedDay, analysisAvailable: !!analysis }
     await db.prepare("INSERT OR REPLACE INTO cache (id, data, updated) VALUES (?, ?, ?)").run(cacheId, JSON.stringify(reply), Date.now())
     return reply
   } finally {
