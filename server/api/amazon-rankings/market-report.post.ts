@@ -12,8 +12,6 @@ const dayMs = 86_400_000
 const shanghaiOffsetMs = 28_800_000
 const tenMinutesMs = 600_000
 
-const quotaCacheKey = "amazon-market:provider-quota"
-
 export default defineEventHandler(async (event) => {
   accountNoStore(event)
   const origin = getHeader(event, "origin")
@@ -21,8 +19,8 @@ export default defineEventHandler(async (event) => {
   if ((origin !== `https://${host}` && !(host?.startsWith("localhost:") && origin === `http://${host}`)) || getHeader(event, "sec-fetch-site") === "cross-site")
     throw createError({ statusCode: 403, message: "请求来源无效" })
 
-  const authorization = process.env.SORFTIME_MCP_AUTHORIZATION?.trim()
-  if (!authorization) throw createError({ statusCode: 503, message: "网站尚未配置 Sorftime 授权" })
+  const sorftimeKey = process.env.SORFTIME_AMAZON_MCP_KEY?.trim()
+  if (!sorftimeKey) throw createError({ statusCode: 503, message: "网站尚未配置 Sorftime 授权" })
   if (!getHeader(event, "content-type")?.toLowerCase().startsWith("application/json"))
     throw createError({ statusCode: 415, message: "请求格式不正确" })
   const input = await readBody(event)
@@ -62,6 +60,7 @@ export default defineEventHandler(async (event) => {
   const cached = row ? JSON.parse(row.data) as MarketReportReply : undefined
   if (row && cached && now - row.updated < (cached.analysisAvailable ? dayMs : tenMinutesMs)) return cached
   const historical = row && now - row.updated < 30 * dayMs ? cached : undefined
+  const quotaCacheKey = `amazon-market:provider-quota:amazon:${await sha256(sorftimeKey)}`
   const upstreamQuota = await db.prepare("SELECT updated FROM cache WHERE id = ?").get(quotaCacheKey) as { updated: number } | undefined
   const quotaError = () => createError({ statusCode: 503, message: "Sorftime 调用额度已用完，该类目暂无历史报告。额度恢复后可生成。" })
   if (upstreamQuota && now - upstreamQuota.updated < 30 * 60 * 1000) {
@@ -83,7 +82,7 @@ export default defineEventHandler(async (event) => {
 
     const client = getHeader(event, "cf-connecting-ip") ?? "local"
     const day = Math.floor((now + shanghaiOffsetMs) / dayMs)
-    const secret = await hmacDigest(authorization, "jingman-market-report-client-key:v1")
+    const secret = await hmacDigest(sorftimeKey, "jingman-market-report-client-key:v1")
     const personal = await hmacDigest(secret, `amazon-market:client:${client}:${Math.floor(now / tenMinutesMs)}`)
     const global = `amazon-market:daily:${day}`
     if (!await takeQuota(personal, now, 10, now + tenMinutesMs) || !await takeQuota(global, now, dailyLimit, (day + 1) * dayMs - shanghaiOffsetMs))
@@ -91,7 +90,7 @@ export default defineEventHandler(async (event) => {
     const generatedDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
     let datasets
     try {
-      datasets = await fetchMarketEvidence(category, authorization)
+      datasets = await fetchMarketEvidence(category, sorftimeKey)
     } catch (error) {
       const details = sorftimeErrorDetails(error)
       console.warn("Amazon market report data unavailable", details)

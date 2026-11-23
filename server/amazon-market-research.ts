@@ -2,7 +2,7 @@ import { analysisHeadings, reviewAsins, reviewExcerpts, sortedProducts } from "@
 import type { MarketEvidence } from "@shared/amazon-market-report"
 import { freeModels } from "./intelligence-routing"
 
-const sorftimeUrl = "https://mcp.sorftime.com/"
+const sorftimeUrl = "https://mcp.sorftime.com/amazon"
 
 class SorftimeRequestError extends Error {
   constructor(readonly stage: string, readonly status?: number, readonly reason?: "quota") {
@@ -30,9 +30,10 @@ interface RpcReply {
   }
 }
 
-export async function connectSorftime(authorization: string, signal: AbortSignal, request = fetch) {
+export async function connectSorftime(key: string, signal: AbortSignal, request = fetch) {
+  const endpoint = new URL(sorftimeUrl)
+  endpoint.searchParams.set("key", key)
   const headers = new Headers({
-    "Authorization": authorization,
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
     "Accept-Encoding": "identity",
@@ -42,7 +43,7 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
   async function rpc(method: string, params?: object, notification = false) {
     const id = notification ? undefined : ++nextId
     const stage = method === "tools/call" && params && "name" in params ? String(params.name) : method
-    const response = await request(sorftimeUrl, {
+    const response = await request(endpoint, {
       method: "POST",
       headers,
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
@@ -100,9 +101,9 @@ export async function connectSorftime(authorization: string, signal: AbortSignal
   }
 }
 
-export async function fetchMarketEvidence(category: MarketEvidence["category"], authorization: string, request = fetch) {
+export async function fetchMarketEvidence(category: MarketEvidence["category"], key: string, request = fetch) {
   const signal = AbortSignal.timeout(50000)
-  const call = await connectSorftime(authorization, signal, request)
+  const call = await connectSorftime(key, signal, request)
   const args = { node_id: category.node }
   const [summary, listings, history, terms] = await Promise.all([
     call("category_report", args),

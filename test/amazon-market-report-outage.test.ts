@@ -4,7 +4,11 @@ import { staleMarketReport } from "../shared/amazon-market-report"
 
 describe("sorftime quota handling", () => {
   it("distinguishes the actual quota error in a successful MCP transport response", async () => {
-    const request: typeof fetch = async (_input, init) => {
+    const request: typeof fetch = async (input, init) => {
+      const endpoint = new URL(String(input))
+      expect(endpoint.origin + endpoint.pathname).toBe("https://mcp.sorftime.com/amazon")
+      expect(endpoint.searchParams.get("key")).toBe("mock")
+      expect(new Headers(init?.headers).has("Authorization")).toBe(false)
       const { id, method } = JSON.parse(String(init?.body))
       if (method === "initialize") return Response.json({ id, result: { protocolVersion: "2025-03-26" } })
       if (method === "notifications/initialized") return new Response(null, { status: 202 })
