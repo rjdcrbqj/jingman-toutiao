@@ -4,6 +4,7 @@ import { initialTariffSnapshot, tariffCode, tariffMarkets, tariffProducts, tarif
 import type { TariffMarket, TariffProduct, TariffSnapshot } from "@shared/tariffs"
 
 const watchKey = "jingman.tariffs.watch.v1"
+const usAdditionalDutiesUrl = "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions"
 type Watches = Record<string, number>
 
 function loadWatches(): Watches {
@@ -83,7 +84,7 @@ export function TariffTools() {
       <div className="fx-heading">
         <div>
           <h2>关税查询与变动提醒</h2>
-          <p>中国原产商品 · 官方基础进口关税</p>
+          <p>进口基础税率与变动提醒</p>
         </div>
         <button type="button" className="refresh-button" disabled={query.isFetching} onClick={() => void query.refetch()}>
           {query.isFetching ? "核对中…" : "刷新"}
@@ -107,7 +108,7 @@ export function TariffTools() {
           <input type="search" placeholder="例如：电吹风、851631" value={term} onChange={event => setTerm(event.target.value)} />
         </label>
       </div>
-      <p className="fx-note">基础税率按表中所列税号展示。附加关税、贸易救济、优惠条件和进口税费请按原产地及进口日期在官方来源复核。</p>
+      <p className="fx-note">基础税率按表中税号展示。中国原产商品的实际关税需结合进口日期、附加税和适用豁免核对。</p>
       {storageWarning && <p className="fx-message fx-warning" role="status">浏览器存储不可用，关注仅在本次打开页面期间有效。</p>}
       {query.isError && <p className="fx-message fx-warning" role="alert">暂时无法读取税率，请重试或打开表中的官方税则。</p>}
       {query.isPlaceholderData && query.isFetching && <p className="fx-message" role="status">正在读取官方税则…</p>}
@@ -121,7 +122,8 @@ export function TariffTools() {
             <tr>
               <th scope="col">产品</th>
               <th scope="col">税则号</th>
-              <th scope="col">基础关税</th>
+              <th scope="col">基础税率</th>
+              <th scope="col">中国原产实际关税</th>
               <th scope="col">最近核对</th>
               <th scope="col">站内提醒</th>
             </tr>
@@ -136,6 +138,15 @@ export function TariffTools() {
                   <td><a href={tariffSource(market, product)} target="_blank" rel="noreferrer">{tariffCode(market, product)}</a></td>
                   <td>{rate?.rate ?? (query.isPending ? "读取中" : "待核对")}</td>
                   <td>
+                    <span className="fx-warning">待核对</span>
+                    {market === "US" && (
+                      <>
+                        {" · "}
+                        <a href={usAdditionalDutiesUrl} target="_blank" rel="noreferrer">核对美国 301 附加税与豁免</a>
+                      </>
+                    )}
+                  </td>
+                  <td>
                     {rate?.checkedAt ? (rate.baseline ? new Date(rate.checkedAt).toISOString().slice(0, 10) : dateTime.format(rate.checkedAt)) : "—"}
                     {rate?.stale && rate.rate && <span className="fx-warning"> · 上次数据</span>}
                   </td>
@@ -143,12 +154,12 @@ export function TariffTools() {
                 </tr>
               )
             })}
-            {!products.length && <tr><td colSpan={5}>没有匹配的产品或税号。</td></tr>}
+            {!products.length && <tr><td colSpan={6}>没有匹配的产品或税号。</td></tr>}
           </tbody>
         </table>
       </div>
       <div className="fx-tariff-changes" aria-live="polite">
-        <h3>已关注产品的税率变动</h3>
+        <h3>已关注产品的基础税率变动</h3>
         {changes.length
           ? (
               <ul>
@@ -163,7 +174,7 @@ export function TariffTools() {
                 })}
               </ul>
             )
-          : <p className="fx-note">暂无已关注产品的变动。关注记录保存在此浏览器，打开本页时自动检查。</p>}
+          : <p className="fx-note">暂无已关注产品的基础税率变动。关注记录保存在此浏览器，打开本页时自动检查。</p>}
       </div>
     </section>
   )
