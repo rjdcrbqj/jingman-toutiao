@@ -1,8 +1,8 @@
 import { createError, defineEventHandler, getQuery, setHeader } from "h3"
 import { tariffMarkets, tariffProducts } from "@shared/tariffs"
-import type { TariffMarket, TariffProduct, TariffSnapshot } from "@shared/tariffs"
+import type { TariffMarket, TariffProduct, TariffReading, TariffSnapshot } from "@shared/tariffs"
 import { getCacheTable } from "../../database/cache"
-import { fetchProductTariff, mergeTariffRates } from "../../tariffs"
+import { fetchTariffDetails, fetchUsChapterRates, mergeTariffRates } from "../../tariffs"
 
 export default defineEventHandler(async (event) => {
   const market = getQuery(event).market ?? "US"
@@ -20,13 +20,14 @@ export default defineEventHandler(async (event) => {
 
   const previous = await read()
   const now = Date.now()
-  const ttl = previous?.rows.some(row => row.stale) ? 300_000 : 900_000
-  if (previous && now - previous.attemptedAt < ttl) return previous
+  const ttl = previous?.rows.some(row => row.stale || row.measuresStale) ? 300_000 : 900_000
+  if (previous && previous.rows.every(row => row.measuresStale !== undefined) && now - previous.attemptedAt < ttl) return previous
 
-  const rates: Partial<Record<TariffProduct["id"], string>> = {}
+  const rates: Partial<Record<TariffProduct["id"], TariffReading>> = {}
+  const usChapterRates = marketId === "US" ? fetchUsChapterRates() : undefined
   await Promise.all(tariffProducts.map(async (product) => {
     try {
-      rates[product.id] = await fetchProductTariff(marketId, product)
+      rates[product.id] = await fetchTariffDetails(marketId, product, fetch, usChapterRates)
     } catch {
       // Another product can still be checked and the last verified row remains available.
     }

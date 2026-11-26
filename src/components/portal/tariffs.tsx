@@ -4,7 +4,6 @@ import { initialTariffSnapshot, tariffCode, tariffMarkets, tariffProducts, tarif
 import type { TariffMarket, TariffProduct, TariffSnapshot } from "@shared/tariffs"
 
 const watchKey = "jingman.tariffs.watch.v1"
-const usAdditionalDutiesUrl = "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions"
 type Watches = Record<string, number>
 
 function loadWatches(): Watches {
@@ -30,6 +29,13 @@ async function loadTariffs(market: TariffMarket, signal: AbortSignal): Promise<T
   const response = await fetch(`/api/tools/tariffs?market=${market}`, { signal })
   if (!response.ok) throw new Error("暂时无法读取关税数据")
   return response.json()
+}
+
+const localizedMeasures: Record<string, string> = {
+  "Value added tax": "进口增值税",
+  "Airworthiness tariff suspension": "航空适航关税暂停",
+  "Low-value consignment customs duty": "低价值包裹关税",
+  "Union handling fee": "欧盟处理费",
 }
 
 export function TariffTools() {
@@ -84,7 +90,7 @@ export function TariffTools() {
       <div className="fx-heading">
         <div>
           <h2>关税查询与变动提醒</h2>
-          <p>进口基础税率与变动提醒</p>
+          <p>中国原产商品的进口税率与变动提醒</p>
         </div>
         <button type="button" className="refresh-button" disabled={query.isFetching} onClick={() => void query.refetch()}>
           {query.isFetching ? "核对中…" : "刷新"}
@@ -108,7 +114,8 @@ export function TariffTools() {
           <input type="search" placeholder="例如：电吹风、851631" value={term} onChange={event => setTerm(event.target.value)} />
         </label>
       </div>
-      <p className="fx-note">基础税率按表中税号展示。中国原产商品的实际关税需结合进口日期、附加税和适用豁免核对。</p>
+      <p className="fx-note">基础税率和其他措施分别列示。实际应缴金额取决于进口日期、商品规格和适用豁免。标为有条件的税费需先核对适用条件。</p>
+      {market === "US" && <p className="fx-note">美国附加税当前覆盖已核对的两项 301 措施。其余措施及豁免请查阅官方税则。</p>}
       {storageWarning && <p className="fx-message fx-warning" role="status">浏览器存储不可用，关注仅在本次打开页面期间有效。</p>}
       {query.isError && <p className="fx-message fx-warning" role="alert">暂时无法读取税率，请重试或打开表中的官方税则。</p>}
       {query.isPlaceholderData && query.isFetching && <p className="fx-message" role="status">正在读取官方税则…</p>}
@@ -123,7 +130,7 @@ export function TariffTools() {
               <th scope="col">产品</th>
               <th scope="col">税则号</th>
               <th scope="col">基础税率</th>
-              <th scope="col">中国原产实际关税</th>
+              <th scope="col">其他关税与税费</th>
               <th scope="col">最近核对</th>
               <th scope="col">站内提醒</th>
             </tr>
@@ -138,13 +145,27 @@ export function TariffTools() {
                   <td><a href={tariffSource(market, product)} target="_blank" rel="noreferrer">{tariffCode(market, product)}</a></td>
                   <td>{rate?.rate ?? (query.isPending ? "读取中" : "待核对")}</td>
                   <td>
-                    <span className="fx-warning">待核对</span>
-                    {market === "US" && (
-                      <>
-                        {" · "}
-                        <a href={usAdditionalDutiesUrl} target="_blank" rel="noreferrer">核对美国 301 附加税与豁免</a>
-                      </>
-                    )}
+                    {rate?.measures === undefined
+                      ? <a href={tariffSource(market, product)} target="_blank" rel="noreferrer">待核对 · 官方税则</a>
+                      : rate.measures.length > 0
+                        ? (
+                            <ul className="fx-tariff-measures">
+                              {rate.measures.map((measure, index) => (
+                                <li key={`${measure.code ?? measure.label}:${index}`}>
+                                  <a href={measure.source ?? tariffSource(market, product)} target="_blank" rel="noreferrer">
+                                    {localizedMeasures[measure.label] ?? measure.label}
+                                    {measure.code && market === "US" ? `（${measure.code}）` : ""}
+                                  </a>
+                                  {" "}
+                                  <strong>{measure.rate}</strong>
+                                  {measure.conditional && <span className="fx-warning"> · 有条件</span>}
+                                  {measure.period && <small className="fx-tariff-period">{measure.period}</small>}
+                                </li>
+                              ))}
+                            </ul>
+                          )
+                        : <span>本次官方查询未列其他税费措施</span>}
+                    {rate?.measuresStale && rate.measures !== undefined && <small className="fx-warning fx-tariff-period">其他措施暂未更新 · 显示上次数据</small>}
                   </td>
                   <td>
                     {rate?.checkedAt ? (rate.baseline ? new Date(rate.checkedAt).toISOString().slice(0, 10) : dateTime.format(rate.checkedAt)) : "—"}
@@ -159,22 +180,22 @@ export function TariffTools() {
         </table>
       </div>
       <div className="fx-tariff-changes" aria-live="polite">
-        <h3>已关注产品的基础税率变动</h3>
+        <h3>已关注产品的税费变动</h3>
         {changes.length
           ? (
               <ul>
                 {changes.map((change) => {
                   const product = tariffProducts.find(item => item.id === change.product)!
                   return (
-                    <li key={change.market + change.product + change.detectedAt}>
+                    <li key={`${change.market}:${change.product}:${change.kind ?? "base"}:${change.detectedAt}`}>
                       <a href={tariffSource(change.market, product)} target="_blank" rel="noreferrer">{product.name}</a>
-                      {` · ${tariffMarkets[change.market].label} · ${change.previous} → ${change.current} · 检测于 ${dateTime.format(change.detectedAt)}（北京时间）`}
+                      {` · ${tariffMarkets[change.market].label} · ${change.kind === "measures" ? "其他税费措施" : "基础税率"} · ${change.previous} → ${change.current} · 检测于 ${dateTime.format(change.detectedAt)}（北京时间）`}
                     </li>
                   )
                 })}
               </ul>
             )
-          : <p className="fx-note">暂无已关注产品的基础税率变动。关注记录保存在此浏览器，打开本页时自动检查。</p>}
+          : <p className="fx-note">暂无已关注产品的税费变动。关注记录保存在此浏览器，打开本页时自动检查。</p>}
       </div>
     </section>
   )

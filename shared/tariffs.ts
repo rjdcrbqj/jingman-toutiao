@@ -13,15 +13,33 @@ export const tariffProducts = [
 ] as const
 
 export type TariffProduct = typeof tariffProducts[number]
+export interface TariffMeasure {
+  code?: string
+  label: string
+  kind: "duty" | "vat" | "fee"
+  rate: string
+  conditional: boolean
+  period?: string
+  source?: string
+}
+
+export interface TariffReading {
+  rate: string
+  measures?: TariffMeasure[]
+}
+
 export interface TariffRow {
   id: TariffProduct["id"]
   rate: string | null
   checkedAt: number | null
   stale: boolean
   baseline?: boolean
+  measures?: TariffMeasure[]
+  measuresStale?: boolean
 }
 export interface TariffChange {
   product: TariffProduct["id"]
+  kind?: "measures"
   previous: string
   current: string
   detectedAt: number

@@ -58,6 +58,9 @@ html:not(.dark) .fx-warning { color: #96550b; }
 .fx-tariff-controls .fx-field { flex: 0 1 290px; }
 .fx-tariff-table { min-width: 680px; }
 .fx-tariff-table a, .fx-tariff-changes a { color: var(--portal-accent, #ff794a); text-decoration: underline; text-underline-offset: 3px; }
+.fx-tariff-measures { margin: 0; padding: 0; list-style: none; min-width: 15rem; }
+.fx-tariff-measures li + li { margin-top: 0.45rem; }
+.fx-tariff-period { display: block; }
 .fx-tariff-table button[aria-pressed="true"] { color: var(--portal-accent, #ff794a); }
 .fx-tariff-changes { margin-top: 20px; }
 .fx-tariff-changes ul { display: grid; gap: 8px; padding-inline-start: 24px; }
