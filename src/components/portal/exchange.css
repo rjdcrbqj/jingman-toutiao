@@ -57,6 +57,7 @@ html:not(.dark) .fx-warning { color: #96550b; }
 .fx-tariff-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 18px; }
 .fx-tariff-controls .fx-field { flex: 0 1 290px; }
 .fx-tariff-table { min-width: 680px; }
+.fx-tariff-table tbody th[scope="row"] { min-width: 10rem; max-width: 18rem; white-space: normal; }
 .fx-tariff-table a, .fx-tariff-changes a { color: var(--portal-accent, #ff794a); text-decoration: underline; text-underline-offset: 3px; }
 .fx-tariff-measures { margin: 0; padding: 0; list-style: none; min-width: 15rem; }
 .fx-tariff-measures li + li { margin-top: 0.45rem; }

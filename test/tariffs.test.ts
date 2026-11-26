@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { mergeTariffRates, parseEuRate, parseUkMeasures, parseUkRate, parseUsRate, taricDetailsUrl } from "../server/tariffs"
-import { tariffProducts } from "../shared/tariffs"
+import { tariffCode, tariffProducts } from "../shared/tariffs"
 
 describe("tariff checks", () => {
   it("uses the US general rate for the exact tariff line", () => {
@@ -93,4 +93,12 @@ describe("origin-specific tariff measures", () => {
     const changed = mergeTariffRates("US", stale, { [sample.id]: { rate: "0%", measures: [{ ...measure, rate: "30%" }] } }, 4000)
     expect(changed.changes).toEqual([{ product: sample.id, kind: "measures", previous: "301 25%（有条件） [9903.88.03]", current: "301 30%（有条件） [9903.88.03]", detectedAt: 4000 }])
   })
+})
+
+it("lists the four common materials first with market-specific codes", () => {
+  expect(tariffProducts.slice(0, 4).map(product => product.id)).toEqual(["steel", "aluminum", "polypropylene", "polyester"])
+  const steel = tariffProducts[0]
+  expect(tariffCode("US", steel)).toBe("7208.39.00")
+  expect(tariffCode("GB", steel)).toBe("7208390090")
+  expect(tariffCode("EU", steel)).toBe("7208390090")
 })

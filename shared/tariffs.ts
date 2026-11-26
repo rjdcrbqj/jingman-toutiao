@@ -6,10 +6,14 @@ export const tariffMarkets = {
 
 export type TariffMarket = keyof typeof tariffMarkets
 export const tariffProducts = [
-  { id: "hairdryer", name: "电吹风", hs: "851631" },
-  { id: "vacuum", name: "吸尘器（≤1,500 W、集尘容量≤20 L）", hs: "850811" },
-  { id: "microwave", name: "微波炉", hs: "851650" },
-  { id: "iron", name: "电熨斗（非旅行型）", hs: "851640" },
+  { id: "steel", name: "钢铁（热轧非合金钢卷，宽≥600 mm、厚<3 mm，未镀涂，非再轧用）", hs: "720839", codes: { US: "7208.39.00", EU: "7208390090", GB: "7208390090" } },
+  { id: "aluminum", name: "铝（未锻轧非合金铝锭）", hs: "760110", codes: { US: "7601.10.60", EU: "7601109000", GB: "7601109000" } },
+  { id: "polypropylene", name: "塑料（普通聚丙烯，初级形状）", hs: "390210", codes: { US: "3902.10.00.00", EU: "3902100090", GB: "3902100090" } },
+  { id: "polyester", name: "聚酯纤维（涤纶短纤，未梳理）", hs: "550320", codes: { US: "5503.20.00", EU: "5503200000", GB: "5503200000" } },
+  { id: "hairdryer", name: "电吹风", hs: "851631", codes: { US: "8516.31.00.00", EU: "8516310000", GB: "8516310000" } },
+  { id: "vacuum", name: "吸尘器（≤1,500 W、集尘容量≤20 L）", hs: "850811", codes: { US: "8508.11.00.00", EU: "8508110000", GB: "8508110000" } },
+  { id: "microwave", name: "微波炉", hs: "851650", codes: { US: "8516.50.00", EU: "8516500000", GB: "8516500000" } },
+  { id: "iron", name: "电熨斗（非旅行型）", hs: "851640", codes: { US: "8516.40.40.00", EU: "8516400000", GB: "8516400000" } },
 ] as const
 
 export type TariffProduct = typeof tariffProducts[number]
@@ -52,10 +56,7 @@ export interface TariffSnapshot {
 }
 
 export function tariffCode(market: TariffMarket, product: TariffProduct) {
-  if (market === "US" && product.id === "iron") return "8516.40.40.00"
-  if (market !== "US") return `${product.hs}0000`
-  const suffix = (product.id === "hairdryer" || product.id === "vacuum") ? ".00" : ""
-  return `${product.hs.slice(0, 4)}.${product.hs.slice(4)}.00${suffix}`
+  return product.codes[market]
 }
 
 export function tariffSource(market: TariffMarket, product: TariffProduct) {
@@ -66,9 +67,9 @@ export function tariffSource(market: TariffMarket, product: TariffProduct) {
 }
 const verifiedOn = Date.UTC(2026, 10, 26)
 const checkedRates: Record<TariffMarket, Record<TariffProduct["id"], string>> = {
-  US: { hairdryer: "3.9%", vacuum: "0%", microwave: "2%", iron: "2.8%" },
-  EU: { hairdryer: "2.7%", vacuum: "2.2%", microwave: "5%", iron: "2.7%" },
-  GB: { hairdryer: "2%", vacuum: "2%", microwave: "4%", iron: "2%" },
+  US: { steel: "0%", aluminum: "0%", polypropylene: "6.5%", polyester: "4.3%", hairdryer: "3.9%", vacuum: "0%", microwave: "2%", iron: "2.8%" },
+  EU: { steel: "0%", aluminum: "3%", polypropylene: "6.5%", polyester: "4%", hairdryer: "2.7%", vacuum: "2.2%", microwave: "5%", iron: "2.7%" },
+  GB: { steel: "50%", aluminum: "2%", polypropylene: "6%", polyester: "0%", hairdryer: "2%", vacuum: "2%", microwave: "4%", iron: "2%" },
 }
 
 /** Official rates verified on the displayed date. The server supersedes these rows when it refreshes successfully. */

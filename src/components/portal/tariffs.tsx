@@ -36,6 +36,10 @@ const localizedMeasures: Record<string, string> = {
   "Airworthiness tariff suspension": "航空适航关税暂停",
   "Low-value consignment customs duty": "低价值包裹关税",
   "Union handling fee": "欧盟处理费",
+  "Definitive anti-dumping duty": "反倾销税",
+  "Definitive countervailing duty": "反补贴税",
+  "Non preferential tariff quota": "非优惠关税配额",
+  "Non preferential tariff quota under authorised use": "限指定用途的非优惠关税配额",
 }
 
 export function TariffTools() {
@@ -111,11 +115,11 @@ export function TariffTools() {
         </label>
         <label className="fx-field">
           <span>搜索产品或税号</span>
-          <input type="search" placeholder="例如：电吹风、851631" value={term} onChange={event => setTerm(event.target.value)} />
+          <input type="search" placeholder="例如：钢铁、聚丙烯、720839" value={term} onChange={event => setTerm(event.target.value)} />
         </label>
       </div>
       <p className="fx-note">基础税率和其他措施分别列示。实际应缴金额取决于进口日期、商品规格和适用豁免。标为有条件的税费需先核对适用条件。</p>
-      {market === "US" && <p className="fx-note">美国附加税当前覆盖已核对的两项 301 措施。其余措施及豁免请查阅官方税则。</p>}
+      {market === "US" && <p className="fx-note">美国附加税列出已核对的 301 和 232 措施。反倾销税、反补贴税及豁免请查阅官方税则。</p>}
       {storageWarning && <p className="fx-message fx-warning" role="status">浏览器存储不可用，关注仅在本次打开页面期间有效。</p>}
       {query.isError && <p className="fx-message fx-warning" role="alert">暂时无法读取税率，请重试或打开表中的官方税则。</p>}
       {query.isPlaceholderData && query.isFetching && <p className="fx-message" role="status">正在读取官方税则…</p>}
@@ -138,19 +142,25 @@ export function TariffTools() {
           <tbody>
             {products.map((product) => {
               const rate = snapshot.rows.find(row => row.id === product.id)
+              const measures = rate?.measures && [...new Map(rate.measures.map(measure =>
+                [JSON.stringify([measure.code, measure.label, measure.rate, measure.conditional, measure.period]), measure],
+              )).values()]
               const followed = typeof watches[`${market}:${product.id}`] === "number"
               return (
                 <tr key={product.id}>
                   <th scope="row">{product.name}</th>
                   <td><a href={tariffSource(market, product)} target="_blank" rel="noreferrer">{tariffCode(market, product)}</a></td>
-                  <td>{rate?.rate ?? (query.isPending ? "读取中" : "待核对")}</td>
                   <td>
-                    {rate?.measures === undefined
+                    {rate?.rate ?? (query.isPending ? "读取中" : "待核对")}
+                    {market === "GB" && product.id === "steel" && rate?.rate && <small className="fx-tariff-period">配额外税率</small>}
+                  </td>
+                  <td>
+                    {measures === undefined
                       ? <a href={tariffSource(market, product)} target="_blank" rel="noreferrer">待核对 · 官方税则</a>
-                      : rate.measures.length > 0
+                      : measures.length > 0
                         ? (
                             <ul className="fx-tariff-measures">
-                              {rate.measures.map((measure, index) => (
+                              {measures.map((measure, index) => (
                                 <li key={`${measure.code ?? measure.label}:${index}`}>
                                   <a href={measure.source ?? tariffSource(market, product)} target="_blank" rel="noreferrer">
                                     {localizedMeasures[measure.label] ?? measure.label}

@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
   const previous = await read()
   const now = Date.now()
   const ttl = previous?.rows.some(row => row.stale || row.measuresStale) ? 300_000 : 900_000
-  if (previous && previous.rows.every(row => row.measuresStale !== undefined) && now - previous.attemptedAt < ttl) return previous
+  if (previous && tariffProducts.every(product => previous.rows.some(row => row.id === product.id && row.measuresStale !== undefined)) && now - previous.attemptedAt < ttl) return previous
 
   const rates: Partial<Record<TariffProduct["id"], TariffReading>> = {}
   const usChapterRates = marketId === "US" ? fetchUsChapterRates() : undefined

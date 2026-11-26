@@ -132,9 +132,27 @@ const usChapterRules = [
   {
     code: "9903.88.03",
     label: "301 对华第三批加征",
-    // U.S. note 20(f), HTS Revision 23. The other listed products are in the suspended list under note 20(u).
-    tariffLines: ["85081100"],
+    // U.S. note 20(f), HTS Revision 23.
+    tariffLines: ["85081100", "55032000"],
     source: "https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-china/200-billion-trade-action",
+  },
+  {
+    code: "9903.88.02",
+    label: "301 对华第二批加征",
+    tariffLines: ["39021000"],
+    source: "https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-china/16-billion-trade-action",
+  },
+  {
+    code: "9903.91.01",
+    label: "301 对华四年复审加征",
+    tariffLines: ["72083900", "76011060"],
+    source: "https://hts.usitc.gov/search?query=9903.91.01",
+  },
+  {
+    code: "9903.82.02",
+    label: "232 钢铝加征",
+    tariffLines: ["72083900", "76011060"],
+    source: "https://content.govdelivery.com/accounts/USDHSCBP/bulletins/41aa83d",
   },
   {
     code: "9903.05.31",
