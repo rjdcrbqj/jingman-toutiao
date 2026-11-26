@@ -4,10 +4,12 @@ import type { BankQuote, ExchangeSnapshot, ReferenceRates } from "@shared/exchan
 import { bankLinks, bankSource, commonCurrencies, convertCurrency, currencyName, formatExchange, referenceSource } from "@shared/exchange"
 import "./exchange.css"
 import { ProfitCalculator } from "./profit"
+import { TariffTools } from "./tariffs"
 
 const fbaSection = "FBA 利润计算器"
 const fbmSection = "FBM 利润计算器"
-const sections = ["人民币汇率牌价", "汇率换算器", "在线汇率换算", fbaSection, fbmSection] as const
+const tariffSection = "关税查询与变动提醒"
+const sections = ["人民币汇率牌价", "汇率换算器", "在线汇率换算", fbaSection, fbmSection, tariffSection] as const
 type Section = typeof sections[number]
 function dateTime(value: string | number) {
   return new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })
@@ -26,8 +28,9 @@ export function ExchangeTools() {
   const [from, setFrom] = useState("USD")
   const [to, setTo] = useState("CNY")
   const isProfitSection = section === fbaSection || section === fbmSection
-  const bank = useQuery({ queryKey: ["exchange", "bank"], queryFn: () => getExchange<BankQuote[]>("bank"), staleTime: 60000, retry: 1, enabled: !isProfitSection })
-  const reference = useQuery({ queryKey: ["exchange", "reference"], queryFn: () => getExchange<ReferenceRates>("reference"), staleTime: 3600000, retry: 1, enabled: section !== sections[0] })
+  const isTariffSection = section === tariffSection
+  const bank = useQuery({ queryKey: ["exchange", "bank"], queryFn: () => getExchange<BankQuote[]>("bank"), staleTime: 60000, retry: 1, enabled: !isProfitSection && !isTariffSection })
+  const reference = useQuery({ queryKey: ["exchange", "reference"], queryFn: () => getExchange<ReferenceRates>("reference"), staleTime: 3600000, retry: 1, enabled: section !== sections[0] && !isTariffSection })
   const data = reference.data?.data
   const codes = data ? [...commonCurrencies.filter(code => data.rates[code]), ...Object.keys(data.rates).filter(code => !commonCurrencies.includes(code)).sort()] : commonCurrencies
   const validAmount = amount.trim() !== "" && Number.isFinite(Number(amount)) && Number(amount) >= 0
@@ -79,7 +82,8 @@ export function ExchangeTools() {
       </div>
       <ProfitCalculator mode="FBA" active={section === fbaSection} referenceRate={usdCny} />
       <ProfitCalculator mode="FBM" active={section === fbmSection} referenceRate={usdCny} />
-      <div hidden={isProfitSection}>
+      {isTariffSection && <TariffTools />}
+      <div hidden={isProfitSection || isTariffSection}>
         <section className="fx-panel">
           <div className="fx-heading">
             <div>
