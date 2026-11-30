@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react"
 import { matchesFulfillment } from "@shared/amazon-fulfillment"
 import { categoryNodes } from "@shared/amazon-market-report"
 import type { CategoryNode } from "@shared/amazon-market-report"
+import { AmazonKeywordDigest, AmazonKeywordRanking, useAmazonKeywords } from "./amazon-keywords"
 import { AmazonMarketReport } from "./amazon-market-report"
 
 type Board = "best" | "new"
@@ -220,6 +221,8 @@ export function AmazonRankings() {
   const [snapshots, setSnapshots] = useState<Snapshot[]>()
   const [storage, setStorage] = useState<StorageStatus>()
   const [selected, setSelected] = useState("")
+  const [showKeywords, setShowKeywords] = useState(false)
+  const keywordQuery = useAmazonKeywords()
   const [board, setBoard] = useState<Board>("best")
   const [data, setData] = useState<BoardData>()
   const [error, setError] = useState("")
@@ -369,12 +372,42 @@ export function AmazonRankings() {
     }
   }
 
-  return (
-    <main className="commerce-directory amazon-rankings" id="news-content" tabIndex={-1}>
+  const navigation = (
+    <>
       <Link to="/product-research" className="amazon-back">← 选品分析</Link>
       <div className="commerce-platforms" role="group" aria-label="切换榜单">
-        {(Object.keys(labels) as Board[]).map(key => <button key={key} type="button" className={key === board ? "active" : ""} aria-pressed={board === key} onClick={() => switchBoard(key, selected)}>{labels[key]}</button>)}
+        {(Object.keys(labels) as Board[]).map(key => (
+          <button
+            key={key}
+            type="button"
+            className={!showKeywords && key === board ? "active" : ""}
+            aria-pressed={!showKeywords && board === key}
+            onClick={() => {
+              setShowKeywords(false)
+              switchBoard(key, selected)
+            }}
+          >
+            {labels[key]}
+          </button>
+        ))}
+        <button type="button" className={showKeywords ? "active" : ""} aria-pressed={showKeywords} onClick={() => setShowKeywords(true)}>AMZ123 搜索词排名</button>
       </div>
+      {keywordQuery.data && <AmazonKeywordDigest data={keywordQuery.data} open={showKeywords} onOpen={() => setShowKeywords(true)} />}
+    </>
+  )
+
+  if (showKeywords) {
+    return (
+      <main className="commerce-directory amazon-rankings" id="news-content" tabIndex={-1}>
+        {navigation}
+        <AmazonKeywordRanking data={keywordQuery.data} failed={keywordQuery.isError} retry={() => void keywordQuery.refetch()} />
+      </main>
+    )
+  }
+
+  return (
+    <main className="commerce-directory amazon-rankings" id="news-content" tabIndex={-1}>
+      {navigation}
       <section className="portal-panel amazon-controls" aria-label="榜单筛选">
         {storage && (
           <div className={storage.warning ? "amazon-storage amazon-storage-warning" : "amazon-storage"} role={storage.warning ? "alert" : undefined}>

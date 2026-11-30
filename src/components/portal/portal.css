@@ -440,6 +440,8 @@ button.sidebar-link { background: transparent; width: 100%; text-align: left; }
 .amazon-rankings { min-width: 0; }
 .amazon-back { align-self: start; color: var(--portal-muted); }
 .amazon-controls { display: grid; gap: 12px; padding: 14px 16px; }
+.amazon-keyword-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.amazon-keyword-controls .fx-field { flex: 0 1 280px; }
 .amazon-controls p { margin: 0; color: var(--portal-muted); }
 .amazon-storage { color: var(--portal-muted); font-size: 13px; }
 .amazon-storage-warning { color: var(--portal-accent); font-weight: 600; }
