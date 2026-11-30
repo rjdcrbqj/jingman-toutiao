@@ -1,0 +1,15 @@
+name = "jingman-amz123-weekly"
+main = "scripts/amz123-weekly-worker.ts"
+compatibility_date = "2026-09-22"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+send_metrics = false
+
+[triggers]
+crons = ["0 1 * * 1"]
+
+[[d1_databases]]
+binding = "NEWSNOW_DB"
+database_name = "newsnow-zhangxiao-db"
+database_id = "5ee5b754-d0e0-4ad8-8916-a7e33a35d37b"

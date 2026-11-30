@@ -61,7 +61,7 @@ export function AmazonKeywordDigest({ data, open, onOpen }: { data: AmazonKeywor
         {data.updated.slice(0, 10)}
         {" "}
         · 按美国站前
-        {amazonKeywordLimit.toLocaleString("en-US")}
+        {(data.digestSize ?? amazonKeywordLimit).toLocaleString("en-US")}
         {" "}
         条搜索词统计，单条内去重并过滤常用虚词
       </p>
@@ -72,7 +72,33 @@ export function AmazonKeywordDigest({ data, open, onOpen }: { data: AmazonKeywor
 export function AmazonKeywordRanking({ data, failed, retry }: { data?: AmazonKeywordSnapshot, failed: boolean, retry: () => void }) {
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(0)
-  const rows = data?.rows.filter(({ term }) => term.toLowerCase().includes(search.trim().toLowerCase())) ?? []
+  const [exportMessage, setExportMessage] = useState("")
+  const [exporting, setExporting] = useState(false)
+  const query = search.trim().toLowerCase()
+  const rows = data?.rows.filter(({ term, translation }) =>
+    term.toLowerCase().includes(query) || translation?.toLowerCase().includes(query)) ?? []
+
+  async function exportRankings() {
+    if (!data) return
+    setExporting(true)
+    setExportMessage("")
+    try {
+      const { keywordWorkbook } = await import("./amazon-ranking-export")
+      const bytes = keywordWorkbook(data)
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `AMZ123-美国站-${data.updated.slice(0, 10)}.xlsx`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      setExportMessage("Excel 生成失败，请重试。")
+    } finally {
+      setExporting(false)
+    }
+  }
   return (
     <section className="fx-tools" aria-label="AMZ123 美国站搜索词排名">
       <div className="portal-panel amazon-controls">
@@ -88,8 +114,11 @@ export function AmazonKeywordRanking({ data, failed, retry }: { data?: AmazonKey
               }}
             />
           </label>
+          {data && <button type="button" className="refresh-button" disabled={exporting} onClick={() => void exportRankings()}>导出 Excel（全部排名）</button>}
           <a href={amazonKeywordSource} target="_blank" rel="noreferrer">查看 AMZ123 原榜 ↗</a>
         </div>
+        {exportMessage && <p role="alert">{exportMessage}</p>}
+        {data && <p>{`共 ${data.rows.length.toLocaleString("en-US")} 条排名${data.digestSize ? " · 已归档" : " · 公开榜单"}`}</p>}
         {!data && <p role="status">{failed ? "AMZ123 榜单暂时无法加载。" : "正在加载 AMZ123 榜单…"}</p>}
         {!data && failed && <button type="button" className="refresh-button" onClick={retry}>重试</button>}
       </div>
@@ -99,25 +128,27 @@ export function AmazonKeywordRanking({ data, failed, retry }: { data?: AmazonKey
             <table className="fx-table">
               <thead>
                 <tr>
-                  <th scope="col">搜索词</th>
+                  <th scope="col">原文搜索词</th>
+                  <th scope="col">中文对照</th>
                   <th scope="col">本周排名</th>
                   <th scope="col">上周排名</th>
                   <th scope="col">排名变化</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(page * pageSize, (page + 1) * pageSize).map(({ term, rank, previousRank }) => {
+                {rows.slice(page * pageSize, (page + 1) * pageSize).map(({ term, translation, rank, previousRank }) => {
                   const change = previousRank === null ? null : previousRank - rank
                   return (
                     <tr key={rank}>
                       <th scope="row">{term}</th>
+                      <td>{translation ?? "—"}</td>
                       <td>{rank}</td>
                       <td>{previousRank ?? "—"}</td>
                       <td>{change === null ? "新上榜" : change === 0 ? "持平" : change > 0 ? `↑ ${change}` : `↓ ${-change}`}</td>
                     </tr>
                   )
                 })}
-                {!rows.length && <tr><td colSpan={4}>没有匹配的搜索词。</td></tr>}
+                {!rows.length && <tr><td colSpan={5}>没有匹配的搜索词。</td></tr>}
               </tbody>
             </table>
           </div>

@@ -1,4 +1,5 @@
 import type { Zippable } from "fflate"
+import type { AmazonKeywordSnapshot } from "@shared/amazon-keywords"
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
 
 type Value = string | number | null
@@ -164,5 +165,47 @@ export async function filteredWorkbook(url: string, columns: string[], sourceRow
   write("xl/drawings/drawing1.xml", `<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
     xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${relationship}">${anchors.join("")}</xdr:wsDr>`)
   write("xl/drawings/_rels/drawing1.xml.rels", relationships(imageLinks))
+  return zipSync(output, { level: 3 })
+}
+
+export function keywordWorkbook(snapshot: AmazonKeywordSnapshot) {
+  const sheets: { name: string, widths: number[], rows: Value[][] }[] = [
+    {
+      name: "美国站搜索词排名",
+      widths: [14, 48, 48, 14, 14],
+      rows: [
+        ["本周排名", "原文搜索词", "中文对照", "上周排名", "名次变化"],
+        ...snapshot.rows.map(({ rank, term, translation, previousRank }) =>
+          [rank, term, translation ?? null, previousRank, previousRank === null ? null : previousRank - rank]),
+      ],
+    },
+    {
+      name: "每周高频单词",
+      widths: [30, 20, 25, 24],
+      rows: [
+        ["单词", "涉及搜索词条数", "榜单更新时间", "参与统计的前 N 名"],
+        ...snapshot.words.map(({ word, count }) => [word, count, snapshot.updated, snapshot.digestSize ?? 1000]),
+      ],
+    },
+  ]
+  const output: Zippable = {}
+  const write = (path: string, xml: string) => {
+    output[path] = strToU8(xmlHeader + xml)
+  }
+  const types = sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+  write("[Content_Types].xml", `<Types xmlns="${packageNamespace}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${types.join("")}</Types>`)
+  write("_rels/.rels", relationships([link("rId1", "officeDocument", "xl/workbook.xml")]))
+  write("xl/workbook.xml", `<workbook xmlns="${spreadsheet}" xmlns:r="${relationship}"><bookViews><workbookView/></bookViews><sheets>${sheets.map(({ name }, i) => `<sheet name="${name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`)
+  write("xl/_rels/workbook.xml.rels", relationships([...sheets.map((_, i) => link(`rId${i + 1}`, "worksheet", `worksheets/sheet${i + 1}.xml`)), link("rId3", "styles", "styles.xml")]))
+  write("xl/styles.xml", styles)
+  for (const [index, { widths, rows }] of sheets.entries()) {
+    const data = rows.map((row, i) => {
+      const rowNumber = i + 1
+      const cells = row.map((value, col) => cell(columnName(col) + rowNumber, value, i === 0 ? 1 : 0))
+      return `<row r="${rowNumber}">${cells.join("")}</row>`
+    })
+    const cols = widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`)
+    write(`xl/worksheets/sheet${index + 1}.xml`, `<worksheet xmlns="${spreadsheet}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.join("")}</cols><sheetData>${data.join("")}</sheetData><autoFilter ref="A1:${columnName(widths.length - 1)}${rows.length}"/></worksheet>`)
+  }
   return zipSync(output, { level: 3 })
 }

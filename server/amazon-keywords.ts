@@ -1,8 +1,6 @@
 import * as cheerio from "cheerio"
-import { amazonKeywordLimit, amazonKeywordSource } from "@shared/amazon-keywords"
+import { amazonKeywordLimit, amazonKeywordSource, keywordWordCounts } from "@shared/amazon-keywords"
 import type { AmazonKeywordSnapshot } from "@shared/amazon-keywords"
-
-const stopWords = new Set("a an and are as at be by de del en for from in is la las los of on or para the to vs with without y".split(" "))
 
 export function parseKeywordPage(html: string) {
   const $ = cheerio.load(html)
@@ -25,15 +23,7 @@ export function summarizeKeywordPages(pages: ReturnType<typeof parseKeywordPage>
   if (!updated || pages.some(page => page.updated !== updated) || rows.length !== amazonKeywordLimit || rows.some((row, index) => row.rank !== index + 1))
     throw new Error("AMZ123 weekly ranks incomplete or inconsistent")
 
-  const counts = new Map<string, number>()
-  for (const { term } of rows) {
-    const tokens = term.normalize("NFKC").toLowerCase().match(/\p{Script=Latin}{2,}/gu) ?? []
-    for (const word of new Set(tokens)) {
-      if (!stopWords.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1)
-    }
-  }
-  const words = [...counts].filter(([, count]) => count > 1).sort(([a, ac], [b, bc]) => bc - ac || a.localeCompare(b, "en")).slice(0, 5).map(([word, count]) => ({ word, count }))
-  return { updated, rows, words }
+  return { updated, rows, words: keywordWordCounts(rows) }
 }
 
 export async function fetchAmazonKeywords(request = fetch) {
