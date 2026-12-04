@@ -1,0 +1,53 @@
+京漫头条 Amazon 美国站每日榜单 Linux 运行包
+
+新品榜按每个三级类目采集原榜 TOP50，畅销榜 TOP3。详情核对预算 2 分钟。
+seed 包含 2026-12-02 两份已正式发布的 Excel，供首次运行读取。
+
+1. 使用普通 Linux 用户。准备 Node.js 24、Python 3.10+（含 venv）、Chrome 或 Chromium。
+将压缩包解压在 ~/jingman-amazon-linux。在解压目录执行：
+
+cd ~/jingman-amazon-linux
+npm install --omit=dev
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+
+若 Chrome 不在 /usr/bin/google-chrome，在 config.json 填入实际 chrome 路径。
+本地试跑用 bash run.sh --local-only，结果和日志写到 data/runs。
+
+2. 配置 Cloudflare。wrangler.toml 已包含 NEWSNOW_DB 正式和预览绑定。
+在环境中设置 CLOUDFLARE_ACCOUNT_ID 和具备 Account → D1 → Edit 权限的专用令牌，
+也可以初次创建本机密钥文件：
+
+install -d -m 700 "$HOME/.config/jingman-amazon-linux"
+( umask 077; set -C; cat cloudflare.env.example > "$HOME/.config/jingman-amazon-linux/cloudflare.env" )
+
+在私有文件内填写令牌。bash run.sh --preview 会写入预览 D1，不会归档 Drive。
+
+3. 配置 Google Drive。准备已启用 Google Drive API 的 Desktop OAuth 客户端 JSON。
+保留原归档位置时，使用原 OAuth 应用和 Google 账号。使用不同 OAuth 应用时，
+drive.file 授权可能无法见到原应用创建的归档目录。
+在本机有浏览器时，执行下面命令并打开终端输出的链接：
+
+node --use-env-proxy scripts/amazon/drive-login.mjs config.json /私有路径/desktop-oauth.json
+
+无桌面服务器时，先在本机执行 ssh -L 8765:127.0.0.1:8765 用户名@服务器，
+再在这个 SSH 终端执行上述 node 命令，使用本机浏览器完成授权。
+如有端口冲突，同时调整 SSH 两端端口及 GOOGLE_OAUTH_PORT 环境变量。
+授权范围为 drive.file。刷新令牌保存在 data/google-drive-auth.json（权限 600）。
+不要将 data 或 OAuth JSON 放进对外分发的文件。
+
+4. 正式试跑用 bash run.sh。核对正式站最新榜单和本次 data/runs 下的 drive-receipts.json。
+确认两份 Excel 云端归档成功后，可把 pruneSameDayAfterArchive 改为 true，启用同日旧快照清理。
+
+5. 安装北京时间每日 08:00 的 systemd 用户定时任务。先验证 Linux 正式运行成功，
+再切换同一生产任务的调度归属，避免 Windows 和 Linux 同时跑。
+
+install -d "$HOME/.config/systemd/user"
+install -m 644 systemd/jingman-amazon.* "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now jingman-amazon.timer
+systemctl --user list-timers jingman-amazon.timer
+
+服务用户退出登录后仍需定时运行时，由系统管理员为该账号启用 linger。
+watch 日志可用 journalctl --user -u jingman-amazon.service，详细日志在 data/runs。
+如果定时环境找不到 nvm 等方式安装的 Node，将 JINGMAN_NODE 的绝对路径写入 cloudflare.env。

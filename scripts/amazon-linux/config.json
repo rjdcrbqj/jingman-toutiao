@@ -1,0 +1,13 @@
+{
+  "directory": "./data",
+  "python": "./.venv/bin/python",
+  "chrome": "/usr/bin/google-chrome",
+  "detailBudgetMs": 120000,
+  "localOnly": false,
+  "driveArchive": true,
+  "pruneSameDayAfterArchive": false,
+  "seed": {
+    "best": "./seed/best.xlsx",
+    "new": "./seed/new.xlsx"
+  }
+}

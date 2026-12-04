@@ -1,0 +1,10 @@
+[Unit]
+Description=Jingman Amazon daily rankings
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/jingman-amazon-linux
+ExecStart=/usr/bin/bash %h/jingman-amazon-linux/run.sh
+TimeoutStartSec=3h
+UMask=0077

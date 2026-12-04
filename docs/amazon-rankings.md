@@ -1,11 +1,19 @@
 # 亚马逊每日榜单
 
-在「选品分析」点击「亚马逊每日榜单」。新版榜单以 Home & Kitchen → 二级类目 → 三级类目为路径，每个三级类目分别读取 Amazon 畅销榜和新品榜的原榜第 1–3 名。点击三级类目路径可打开对应的 Amazon 原榜。常用筛选可直接选择三级类目，组合条件同时生效。历史日期显示当时的全层级畅销榜和家居新品总榜。详情显示工作簿字段，下载提供所选日期和榜单的完整含图工作簿。
+在「选品分析」点击「亚马逊每日榜单」。新版榜单以 Home & Kitchen → 二级类目 → 三级类目为路径，每个三级类目采集 Amazon 畅销榜原榜前 3 名和新品榜原榜前 50 名。新品榜合并官网商品卡片和页面内的排名数据。仅核实到名次与 ASIN 的商品也会保留，缺失字段留空。官方名次缺口列在新品 Excel 的「类目复核」工作表。点击三级类目路径可打开对应的 Amazon 原榜。常用筛选可直接选择三级类目，组合条件同时生效。历史日期显示当时的全层级畅销榜和家居新品总榜。详情显示工作簿字段，下载提供所选日期和榜单的完整含图工作簿。
 
 - 初次导入使用 `scripts/amazon/snapshot.py --best <畅销榜.xlsx> --new <新品榜.xlsx> --day YYYY-MM-DD --output <临时SQL>`。保留原始 Excel 字节。部署到独立预览库验证后，再导入正式库。
-- 每日入口是 `node scripts/amazon/daily.mjs <本机config.json>`，`--preview` 使用预览库。配置记录 Python、ego、本机数据路径和两份起始 Excel 路径，运行使用 Wrangler 现有登录。任务设置在「任务计划程序」的 `Jingman Amazon Daily Rankings`。
-- 榜单和详情从 ego 的 Amazon 会话读取，四路榜单请求和最多两页详情按阶段串行执行。商品字段优先使用 Amazon，同 ASIN 的卖家精灵面板用来补查。已有资料保留原来源，缺失留空。三级类目覆盖明显下降或图片覆盖低于 95% 时保留最近成功发布的两份文件。每日原始证据和日志保存在 `%LOCALAPPDATA%/JingmanAmazonDaily/runs`。
+- 每日入口是 `node scripts/amazon/daily.mjs <本机config.json>`，`--preview` 使用预览库。本机 08:00 任务使用独立 Chrome 会话。配置记录本机 Google Chrome 可执行文件、Python、数据目录和起始 Excel 路径，运行使用 Wrangler 现有登录。缺少 Chrome 配置的既有入口仍使用 ego。任务设置在「任务计划程序」的 `Jingman Amazon Daily Rankings`。
+- 从 Amazon 浏览器会话读取榜单和详情。遇到跨部门入口时验证 Amazon 官方原榜上的榜单类型和同一个类目 ID，并记录官方链接。四路榜单请求和最多两页详情按阶段串行执行。本机 Chrome 任务的详情补查最多两分钟，继承已有同 ASIN 资料。商品字段优先使用 Amazon，同 ASIN 的卖家精灵面板用来补查。已有资料保留原来源，缺失留空。三级类目覆盖明显下降或图片覆盖低于 95% 时保留最近成功发布的两份文件。新品 TOP50 的图片覆盖以有主图链接的行计算。导入前会保存发布检查点。同一天上传中断后，下一次运行从已生成的两份 Excel 和 SQL 续发。每日原始证据和日志保存在 `%LOCALAPPDATA%/JingmanAmazonDaily/runs`。
 - D1 按日期保留榜单及含图 Excel。工作簿下载按文件标识和分块顺序流式返回。数据库存储预算为 500 MB，达到 80% 时榜单页面持续显示提醒，Windows 采集任务会在容量检查后弹窗，确认后本轮阈值提醒结束。阈值提醒不会删除历史。
+
+## 每日 Google Drive 归档
+
+08:00 的 Chrome 任务在正式站发布后，按北京时间日期把两份原始含图 Excel 自动上传到「我的云端硬盘 / 京漫头条亚马逊每日榜单 / YYYY-MM-DD」。Google Drive API 授权只请求 `drive.file`，长期授权保存在本机当前 Windows 用户的加密存储中。
+
+当天有修订时，归档沿用同名文件，以 Google Drive 返回的校验值和文件大小确认上传。Drive 失败时写入待传队列，随后运行会继续上传已发布的文件。正式站和下载由 D1 提供。配置项 `driveArchive` 启用归档，`driveProxy` 仅用于 Drive API 请求。
+
+本机任务启用 `pruneSameDayAfterArchive`。正式站发布成功且 Drive 回读确认两份原始 Excel 后，若当天有旧快照，先将 D1 Time Travel 恢复点保存到本次运行目录，再删除当天的较早快照。会在删除前核对本次发布仍为最新版本。
 
 ## 三级类目深度市场调研
 

@@ -1,0 +1,12 @@
+{
+  "name": "jingman-amazon-linux",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "playwright-core": "1.62.1",
+    "wrangler": "4.132.0"
+  }
+}

@@ -21,37 +21,50 @@ async function newReleases(categories) {
     { ...item, url: `${newUrl}/${item.id}` },
   ])).values()]
   const results = new Map()
+  let lastReported = 0
   while (queue.length) {
     const batch = queue.splice(0, 4)
-    const values = await page.evaluate(collector.readRankPage, { kind: "tree", board: "new", batch })
+    const values = await page.evaluate(collector.readRankPage, { kind: "tree", board: "new", limit: options.newRankLimit, batch })
     for (const [index, node] of batch.entries()) {
       const value = values[index]
-      if (value.error && (node.attempt ?? 0) < 2) {
-        queue.push({ ...node, attempt: (node.attempt ?? 0) + 1 })
-        continue
+      const prior = results.get(node.id)
+      if (!prior || (!value.error && (value.products?.length ?? 0) >= (prior.products?.length ?? 0))) {
+        results.set(node.id, value)
       }
-      results.set(node.id, { ...value, url: node.url })
+      if ((value.error || value.missingRanks?.length) && (node.attempt ?? 0) < 2) {
+        queue.push({ ...node, attempt: (node.attempt ?? 0) + 1 })
+      }
+    }
+    if (results.size >= lastReported + 40) {
+      lastReported = results.size
+      console.log({ newReleaseCategories: results.size, remaining: queue.length })
     }
     await sleep(160)
   }
   const rows = []
   const issues = new Set()
   let failed = 0
+  let full = 0
   for (const [id, result] of results) {
-    if (!result.products?.length) issues.add(id)
+    if (!result.products?.length || result.missingRanks?.length) issues.add(id)
     if (result.error) failed++
+    if (result.products?.length === options.newRankLimit) full++
   }
   for (const { item, path } of categories) {
     const result = results.get(item.id)
     for (const product of result?.products ?? []) {
-      rows.push({ ...product, path, source: result.url, time: result.time, node: item.id })
+      rows.push({ ...product, path, source: result.source, time: result.time, node: item.id })
     }
   }
-  return { rows, issues: [...issues], failed }
+  const issueDetails = Object.fromEntries([...issues].map((id) => {
+    const result = results.get(id)
+    return [id, { source: result.source ?? `${newUrl}/${id}`, reason: result.error ?? result.unavailable ?? "Official Amazon ranks incomplete", missingRanks: result.missingRanks ?? [] }]
+  }))
+  return { rows, issues: [...issues], issueDetails, failed, full }
 }
 
 async function bestSellers() {
-  await page.goto(root.url, { waitUntil: "domcontentloaded", timeout: 24000 })
+  await page.goto(`${root.url}?language=en_US`, { waitUntil: "domcontentloaded", timeout: 24000 })
   await page.waitForSelector("[aria-label=\"Navigation Tree\"]", { timeout: 18000 })
   const queue = [{ ...root, depth: 1 }]
   const known = new Set(["root"])
@@ -125,7 +138,7 @@ async function details(releases, best) {
   let consecutiveFailures = 0
   let consecutiveMissingPlugin = 0
   let ended = false
-  const deadline = Date.now() + 50 * 60_000
+  const deadline = Date.now() + (options.detailBudgetMs ?? 50 * 60_000)
   let persisted = Promise.resolve()
   async function work(p) {
     while (cursor < priorities.length && !ended && Date.now() < deadline) {
@@ -164,7 +177,7 @@ try {
   const best = await bestSellers()
   const releases = await newReleases(best.categories)
   const issues = [...new Set([...best.issues, ...releases.issues])]
-  const stats = { best: best.rows.length, new: releases.rows.length, nodes: best.nodes, noRankNodes: issues.length }
+  const stats = { best: best.rows.length, new: releases.rows.length, newFullNodes: releases.full, nodes: best.nodes, noRankNodes: issues.length }
   console.log(stats)
   if (!options.sample && (best.nodes < options.previousNodes * 0.9
     || best.rows.length < options.previousBest * 0.9
@@ -174,6 +187,7 @@ try {
     throw new Error("Amazon third-level category coverage below previous snapshot; publishing skipped")
   }
   await save("ranking.json", { best: best.rows, new: releases.rows, issues })
+  await save("new-issues.json", releases.issueDetails)
   const coverage = await details(releases.rows, best.rows)
   console.log({ ...coverage, completed: true })
   await save("success.json", { ...stats, ...coverage })

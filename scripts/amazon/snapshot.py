@@ -12,9 +12,10 @@ from zipfile import ZipFile
 import openpyxl
 
 
-def workbook_data(path, board, category_top3=False):
+def workbook_data(path, board, category_top3=False, new_category_limit=3):
+    release_top50 = category_top3 and board == "new" and new_category_limit == 50
     with ZipFile(path) as archive:
-        if not any(name.startswith("xl/media/") for name in archive.namelist()):
+        if not release_top50 and not any(name.startswith("xl/media/") for name in archive.namelist()):
             raise ValueError(f"{path.name} has no embedded pictures")
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
@@ -28,7 +29,7 @@ def workbook_data(path, board, category_top3=False):
             if not any(value is not None for value in row[1:]):
                 continue
             category, rank, asin, title = row[1:5]
-            if not category or not title or type(rank) is not int or not re.fullmatch(r"[A-Z0-9]{10}", str(asin)):
+            if not category or (not title and not release_top50) or type(rank) is not int or not re.fullmatch(r"[A-Z0-9]{10}", str(asin)):
                 raise ValueError(f"Invalid product: {category!r}, {rank!r}, {asin!r}")
             key = (category, rank)
             # Multiple category IDs occasionally have the same display path.
@@ -40,6 +41,7 @@ def workbook_data(path, board, category_top3=False):
             products.append([value.isoformat() if isinstance(value, (date, datetime)) else value
                              for value in row[1:]])
         if category_top3:
+            rank_limit = new_category_limit if board == "new" else 3
             category_column = columns.index("类目ID")
             source_column = columns.index("官网榜单")
             source_kind = r"(?:bestsellers|zgbs)" if board == "best" else r"(?:new-releases|zgnr)"
@@ -47,11 +49,12 @@ def workbook_data(path, board, category_top3=False):
                 category = str(row[0]).split(" → ")
                 node = str(row[category_column])
                 source = urlsplit(str(row[source_column]))
+                source_department = r"[a-z0-9-]+" if board == "new" else "home-garden"
                 if (len(category) != 3 or category[0] != "Home & Kitchen" or not all(category)
-                    or row[1] not in (1, 2, 3) or not node.isdecimal()
+                    or not 1 <= row[1] <= rank_limit or not node.isdecimal()
                     or source.scheme != "https" or source.hostname != "www.amazon.com"
-                    or not re.search(rf"/{source_kind}/home-garden/{node}(?:/|$)", source.path)):
-                    raise ValueError(f"Expected Amazon third-level category and original ranks 1–3: {path.name}")
+                    or not re.search(rf"/{source_kind}/{source_department}/{node}(?:/|$)", source.path)):
+                    raise ValueError(f"Expected Amazon third-level category and original ranks 1–{rank_limit}: {path.name}")
         if not category_top3 and board == "new" and sorted(row[1] for row in products) != list(range(1, 101)):
             raise ValueError("New Releases must contain ranks 1 through 100")
         if not products or (board == "best" and any(row[1] not in (1, 2, 3) for row in products)):
@@ -74,6 +77,7 @@ def main():
     parser.add_argument("--day", type=date.fromisoformat, required=True)
     parser.add_argument("--issues", type=int, default=0)
     parser.add_argument("--category-top3", action="store_true")
+    parser.add_argument("--new-category-limit", type=int, choices=(3, 50), default=3)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -81,7 +85,7 @@ def main():
     counts = {}
     for board in ("best", "new"):
         path = getattr(args, board)
-        counts[board], assets[f"{board}.json"] = workbook_data(path, board, args.category_top3)
+        counts[board], assets[f"{board}.json"] = workbook_data(path, board, args.category_top3, args.new_category_limit)
         assets[f"{board}.xlsx"] = path.read_bytes()
     digest = sha256(str(args.day).encode())
     for asset in assets.values():

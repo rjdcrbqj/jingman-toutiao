@@ -241,6 +241,12 @@ def with_detail(row, info):
             value = number(raw)
         if value is not None:
             row[label] = value
+    delivery = info.get("offer", {}).get("fulfillment")
+    if delivery:
+        row["配送方式（插件）"] = delivery
+        row["配送方式来源"] = "Amazon 美国站商品详情页的发货方与销售方"
+    elif sprite.get("配送"):
+        row["配送方式来源"] = "卖家精灵商品详情页"
     if sprite:
         row["卖家精灵指标来源"] = "卖家精灵商品页面板（同 ASIN）"
         row[SPRITE_STATUS] = "本次读取到面板字段，历史字段保留原有值"
@@ -252,7 +258,7 @@ def with_detail(row, info):
     return row
 
 
-def workbook(path, headers, rows, images, title, day):
+def workbook(path, headers, rows, images, title, day, issues=None, report_missing=False):
     with xlsxwriter.Workbook(path, {"strings_to_formulas": False, "strings_to_urls": False}) as output:
         sheet = output.add_worksheet("排行榜")
         banner = output.add_format({"font_name": "微软雅黑", "bold": True, "font_color": "white", "bg_color": "#18345B", "font_size": 16})
@@ -281,7 +287,41 @@ def workbook(path, headers, rows, images, title, day):
                     sheet.write(index, column, value)
             picture = images.get(row.get(IMAGE))
             if picture:
-                sheet.embed_image(index, 0, str(picture), {"description": row["商品名称"]})
+                sheet.embed_image(index, 0, str(picture), {"description": row["商品名称"] or row["ASIN"]})
+        if issues:
+            coverage = output.add_worksheet("类目复核")
+            coverage.set_column("A:A", 20)
+            coverage.set_column("B:B", 25)
+            coverage.set_column("C:C", 58)
+            coverage.set_column("D:D", 65)
+            coverage.freeze_panes(1, 0)
+            coverage.add_table(0, 0, len(issues), 3, {"columns": [{"header": header} for header in
+                ("Amazon 类目 ID", "待核实的官网名次", "复核原因", "官网新品榜")]})
+            for index, (node, issue) in enumerate(issues.items(), start=1):
+                coverage.write_string(index, 0, node)
+                coverage.write_string(index, 1, ", ".join(map(str, issue.get("missingRanks", []))))
+                coverage.write_string(index, 2, issue.get("reason") or "官网没有可核实的商品")
+                coverage.write_url(index, 3, issue["source"])
+
+        if report_missing:
+            requested = ("美元价格", "评分（满分5）", "评价数", DATE, "FBA尺寸档位", "配送方式（插件）")
+            missing = {}
+            for row in rows:
+                fields = [name for name in requested if row.get(name) in (None, "")]
+                if fields:
+                    missing.setdefault(row["ASIN"], (fields, row.get(STATUS), row["商品链接"]))
+            if missing:
+                review = output.add_worksheet("商品缺失字段")
+                review.set_column("A:A", 18)
+                review.set_column("B:B", 57)
+                review.set_column("C:C", 76)
+                review.set_column("D:D", 56)
+                review.freeze_panes(1, 0)
+                review.add_table(0, 0, len(missing), 3, {"columns": [{"header": label} for label in
+                    ("ASIN", "本次仍缺字段", "详情核对状态", "Amazon 商品页")]})
+                for index, (asin, (fields, status, url)) in enumerate(missing.items(), start=1):
+                    review.write_row(index, 0, (asin, "、".join(fields), status or "本次未取得详情"))
+                    review.write_url(index, 3, url)
 
 
 def fetch_photos(rows, directory):
@@ -311,6 +351,7 @@ def main():
     parser.add_argument("--day", required=True)
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--category-top3", action="store_true")
+    parser.add_argument("--new-category-limit", type=int, choices=(3, 50), default=3)
     args = parser.parse_args()
     args.images.mkdir(parents=True, exist_ok=True)
     headers, prior, counts = read_previous({"best": args.previous_best, "new": args.previous_new}, args.images, args.category_top3)
@@ -319,36 +360,66 @@ def main():
         return
     if REVIEW not in headers:
         headers.append(REVIEW)
+    if "配送方式来源" not in headers:
+        headers.append("配送方式来源")
+    if "评分数据来源" not in headers:
+        headers.append("评分数据来源")
     ranks = json.loads((args.directory / "ranking.json").read_text(encoding="utf-8"))
     raw = json.loads((args.directory / "details.json").read_text(encoding="utf-8"))
     verified = {asin: with_detail(dict(prior.get(asin, {})), info) for asin, info in raw.items()}
     boards = {}
+    issues_file = args.directory / "new-issues.json"
+    issues = json.loads(issues_file.read_text(encoding="utf-8")) if issues_file.is_file() else {}
     for key in ("best", "new"):
         rows = []
         for hit in ranks[key]:
             asin = hit["asin"]
             row = dict(verified.get(asin, prior.get(asin, {})))
+            fetched = raw.get(asin, {})
+            detail = fetched if fetched.get("status") == "匹配" else {}
             if asin not in raw and row.get(STATUS):
                 row[STATUS] = str(row[STATUS]).split(" · 本次未复核")[0] + " · 本次未复核"
             elif asin not in raw:
                 row[STATUS] = "仅榜单数据 · 详情待核对"
+            title = hit.get("title")
+            if not title and key == "new" and args.new_category_limit == 50:
+                title = detail.get("title") or row.get("商品名称")
+                if not title:
+                    row[STATUS] = "官网榜单仅确认名次与 ASIN · 商品标题待核对"
             row.update({"完整类目路径": hit["path"], "排名": hit["rank"], "ASIN": asin,
-                        "商品名称": hit["title"], "美元价格": number(hit.get("price")), "评分（满分5）": number(hit.get("rating")),
-                        "评价数": number(hit.get("count")), "商品链接": hit["url"], "类目ID": hit["node"],
-                        IMAGE: hit.get("image") or row.get(IMAGE), "官网榜单": hit["source"],
+                        "商品名称": title, "商品链接": hit["url"], "类目ID": hit["node"],
+                        IMAGE: hit.get("image") or detail.get("image") or row.get(IMAGE), "官网榜单": hit["source"],
                         "采集时间（北京时间）": datetime.fromisoformat(hit["time"]).astimezone(BEIJING).isoformat(timespec="seconds")[:19]})
+            offer = detail.get("offer", {})
+            for field, column in (("price", "美元价格"), ("rating", "评分（满分5）"), ("count", "评价数")):
+                card_value = number(hit.get(field))
+                row[column] = card_value if card_value is not None else number(offer.get(field))
+            plugin = detail.get("sprite", {})
+            plugin_fields = []
+            for field, column in (("评分", "评分（满分5）"), ("评分数", "评价数")):
+                if row[column] is None:
+                    value = number(plugin.get(field))
+                    if value is not None:
+                        row[column] = value
+                        plugin_fields.append(field)
+            row["评分数据来源"] = (
+                "卖家精灵（同 ASIN）· " + "、".join(plugin_fields) if plugin_fields else None
+            )
             rows.append(row)
         boards[key] = rows
     photos = fetch_photos(boards["best"] + boards["new"], args.images)
     for key, rows in boards.items():
         covered = sum(bool(photos.get(row.get(IMAGE))) for row in rows)
-        if covered < len(rows) * .95:
+        is_top50 = args.category_top3 and key == "new" and args.new_category_limit == 50
+        with_image = sum(bool(row.get(IMAGE)) for row in rows) if is_top50 else len(rows)
+        if covered < with_image * .95 and not is_top50:
             raise ValueError(f"{key}: only {covered}/{len(rows)} workbook images are available")
         sheet = "家居全层级畅销榜" if key == "best" else "家居新品榜前100"
         if args.category_top3:
             sheet = "家居三级类目畅销榜" if key == "best" else "家居三级类目新品榜"
         path = args.directory / f"Amazon美国站{sheet}_{args.day}.xlsx"
-        workbook(path, headers, rows, photos, "Amazon 美国站 " + sheet, args.day)
+        workbook(path, headers, rows, photos, "Amazon 美国站 " + sheet + (" TOP50" if is_top50 else ""), args.day,
+                 issues=issues if is_top50 else None, report_missing=is_top50)
         print(json.dumps({"file": str(path), "rows": len(rows), "images": covered}, ensure_ascii=False), flush=True)
 
 

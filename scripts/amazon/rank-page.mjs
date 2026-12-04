@@ -9,6 +9,7 @@ export async function waitForProductDetails(page, asin, timeout = 20_000) {
     if (current.status === "匹配") {
       detail = {
         ...current,
+        offer: { ...detail?.offer, ...current.offer },
         fields: { ...detail?.fields, ...current.fields },
         sprite: { ...detail?.sprite, ...current.sprite },
         bullets: current.bullets.length ? current.bullets : detail?.bullets ?? [],
@@ -48,21 +49,100 @@ export async function readRankPage(options) {
     })
   }
   if (options.kind === "screen") return { products: products(document, 100), time: new Date().toISOString() }
+  function newReleaseCategory(value) {
+    const url = new URL(value)
+    if (url.origin !== "https://www.amazon.com") return undefined
+    const match = url.pathname.match(/^\/gp\/new-releases\/[a-z0-9-]+\/(\d+)\/?$/)
+    return match ? { id: match[1], url: url.origin + url.pathname.replace(/\/$/, "") } : undefined
+  }
+
+  async function readNewRelease(url, id) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000) })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const page = newReleaseCategory(response.url)
+    if (page?.id !== id) throw new Error("New Releases response category ID mismatch")
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+    if (!doc.title.startsWith("Amazon.com New Releases:")
+      || ![...doc.querySelectorAll("h1")].some(heading => clean(heading.textContent) === "Amazon Hot New Releases")) {
+      throw new Error("Amazon New Releases page not confirmed")
+    }
+    const canonicalLink = doc.querySelector("link[rel=canonical]")?.getAttribute("href")
+    const canonical = canonicalLink ? newReleaseCategory(new URL(canonicalLink, response.url).href) : undefined
+    if (canonical?.id !== id) throw new Error("Amazon canonical category ID mismatch")
+    return { doc, page, canonical }
+  }
+
+  function top3(doc) {
+    const ranks = [...doc.querySelectorAll(".zg-bdg-text")].slice(0, 3).map(badge => Number(clean(badge.textContent).replace("#", "")))
+    if (ranks.some((rank, index) => rank !== index + 1)) throw new Error("Invalid Amazon original ranks")
+    const rows = products(doc, 3)
+    const expected = ranks
+    if (rows.length !== expected.length || rows.some((row, index) => row.rank !== expected[index])
+      || new Set(rows.map(row => row.asin)).size !== rows.length) {
+      throw new Error("Amazon top ranks were missing identifiable products")
+    }
+    return rows
+  }
+
+  function newReleaseRanks(doc, limit) {
+    const rows = new Map(products(doc, limit).map(row => [row.rank, row]))
+    const visibleRanks = [...doc.querySelectorAll(".zg-bdg-text")]
+      .map(badge => Number(clean(badge.textContent).replace("#", "")))
+      .filter(rank => Number.isInteger(rank) && rank >= 1 && rank <= limit)
+    for (const element of doc.querySelectorAll("[data-client-recs-list]")) {
+      let ranks
+      try {
+        ranks = JSON.parse(element.getAttribute("data-client-recs-list"))
+      } catch {
+        continue
+      }
+      if (!Array.isArray(ranks)) continue
+      for (const entry of ranks) {
+        const rank = Number(entry?.metadataMap?.["render.zg.rank"])
+        const asin = entry?.id
+        if (!Number.isInteger(rank) || rank < 1 || rank > limit || typeof asin !== "string" || !/^[A-Z0-9]{10}$/.test(asin)) continue
+        const row = rows.get(rank)
+        if (row && row.asin !== asin) throw new Error("Amazon ranking metadata disagrees with product card")
+        if (!row) rows.set(rank, { rank, asin, url: `https://www.amazon.com/dp/${asin}` })
+      }
+    }
+    const ranked = [...rows.values()].sort((a, b) => a.rank - b.rank)
+    if (new Set(ranked.map(row => row.asin)).size !== ranked.length) throw new Error("Duplicate ASIN in Amazon original ranks")
+    const nextPage = doc.querySelector("ul.a-pagination li.a-last a[href], a.s-pagination-next[href]")
+    const lastRank = nextPage ? limit : Math.max(0, ...visibleRanks, ...rows.keys())
+    const missingRanks = Array.from({ length: lastRank }, (_, index) => index + 1).filter(rank => !rows.has(rank))
+    return { ranked, missingRanks }
+  }
+
+  async function readNewCategory(node) {
+    let result = await readNewRelease(node.url, node.id)
+    const official = result.canonical.url
+    if (official !== result.page.url) result = await readNewRelease(official, node.id)
+    if (result.page.url !== official || result.canonical.url !== official) throw new Error("Amazon canonical page did not resolve to itself")
+    const { ranked, missingRanks } = options.limit === 50
+      ? newReleaseRanks(result.doc, options.limit)
+      : { ranked: top3(result.doc), missingRanks: [] }
+    return {
+      products: ranked,
+      missingRanks,
+      source: official,
+      time: new Date().toISOString(),
+      ...(!ranked.length && { unavailable: "Official Amazon page showed no ranks" }),
+    }
+  }
+
   async function read(node) {
     try {
+      if (options.board === "new") return await readNewCategory(node)
       const response = await fetch(node.url, { signal: AbortSignal.timeout(10000) })
       if (!response.ok) return { error: `HTTP ${response.status}` }
       const doc = new DOMParser().parseFromString(await response.text(), "text/html")
       const active = doc.querySelector("[aria-label=\"Navigation Tree\"] [aria-current=\"page\"]")
       const pathname = new URL(response.url).pathname
-      const isNew = /\/(?:new-releases|zgnr)\/home-garden(?:\/|$)/.test(pathname)
-      if (isNew !== (options.board === "new")) return { error: "Ranking board mismatch" }
+      if (!/\/(?:bestsellers|zgbs)\/home-garden(?:\/|$)/.test(pathname)) return { error: "Ranking board mismatch" }
       const id = pathname.match(/\/(\d+)(?:\/|$)/)?.[1] || "root"
       const activeName = clean(active?.firstChild?.textContent)
       if (id !== node.id || !active) return { error: "Category mismatch" }
-      if (options.board === "new" && activeName === "Any Department" && doc.title.startsWith("Amazon.com New Releases:")) {
-        return { children: [], products: [], unavailable: "Outside the Home & Kitchen New Releases navigation" }
-      }
       if (activeName !== node.name) return { error: "Category mismatch" }
       const group = active.closest("li").nextElementSibling?.querySelector(":scope > span > ul")
       const children = [...(group?.querySelectorAll(":scope > li > span > a") ?? [])].flatMap((link) => {
@@ -70,7 +150,7 @@ export async function readRankPage(options) {
         const child = url.pathname.match(/\/(?:zgbs|bestsellers)\/home-garden\/(\d+)(?:\/|$)/)?.[1]
         return child ? [{ id: child, name: clean(link.textContent), url: url.origin + url.pathname.split("/ref=")[0] }] : []
       })
-      return { children, products: products(doc, 3), time: new Date().toISOString() }
+      return { children, products: node.depth === 3 ? top3(doc) : [], time: new Date().toISOString() }
     } catch (error) {
       return { error: String(error) }
     }
@@ -120,5 +200,31 @@ export function readProductPage(asin) {
   }
 
   const bullets = [...document.querySelectorAll("#feature-bullets li .a-list-item")].slice(0, 7).map(element => clean(element.textContent).slice(0, 400))
-  return { status: "匹配", fields, sprite, bullets }
+  const productPanel = document.querySelector("#seller-sprite-extension-quick-view-listing")
+  // Use only the plugin's visible current-ASIN panel, excluding variant and recommendation tables.
+  // eslint-disable-next-line unicorn/prefer-dom-node-text-content
+  const panelText = productPanel?.innerText ?? ""
+  const spriteAsin = panelText.match(/(?:^|\n)\s*ASIN\s*[:：]\s*([A-Z0-9]{10})\b/)
+  if (spriteAsin?.[1] === asin) {
+    const ratingSummary = panelText.match(/(?:^|\n)\s*评分\s*[（(]\s*评分数\s*[）)]\s*[:：]\s*([0-5](?:\.\d+)?)\s*[（(]\s*([\d,]+)\s*[）)]/)
+    if (ratingSummary && Number(ratingSummary[1]) <= 5) {
+      sprite.评分 = ratingSummary[1]
+      sprite.评分数 = ratingSummary[2]
+    }
+    const date = panelText.match(/(?:^|\n)\s*上架时间\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/)
+    if (date) sprite.上架时间 = date[1]
+  }
+  const offer = {}
+  const priceNode = document.querySelector(
+    "#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen, #corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen",
+  )
+  const price = clean(priceNode?.textContent)
+  if (/^\$\d[\d,]*(?:\.\d{2})?$/.test(price)) offer.price = price
+  const stars = document.querySelector("#acrPopover")
+  const reviewCount = document.querySelector("#acrCustomerReviewText")
+  const rating = clean(stars?.getAttribute("title") || stars?.textContent).match(/^([0-5](?:\.\d+)?) out of 5 stars?\b/)
+  const count = clean(reviewCount?.textContent).match(/^\(?([\d,]+)(?: (?:global )?ratings?)?\)?$/i)
+  if (rating && Number(rating[1]) <= 5) offer.rating = rating[1]
+  if (count) offer.count = count[1]
+  return { status: "匹配", title: clean(document.querySelector("#productTitle")?.textContent), offer, fields, sprite, bullets }
 }

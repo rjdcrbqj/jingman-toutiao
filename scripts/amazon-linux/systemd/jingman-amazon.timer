@@ -1,0 +1,9 @@
+[Unit]
+Description=Jingman Amazon daily rankings at 08:00 Asia/Shanghai
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 Asia/Shanghai
+Persistent=true
+
+[Install]
+WantedBy=timers.target
